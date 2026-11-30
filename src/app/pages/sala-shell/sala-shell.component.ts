@@ -310,6 +310,7 @@ export class SalaShellComponent implements OnInit, OnDestroy {
   private salidasPrevias: Record<string, { pestana: number; ventana: number }> | null = null;
   private avisoId = 0;
   private avisoTimer: any = null;
+  private firmaSalidas = '';
   clasificacionList: { nombre: string; puntos: number; miembros?: string[] }[] = [];
   showFinalChoiceModal = false;
 
@@ -338,8 +339,15 @@ export class SalaShellComponent implements OnInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('mpj_state_updated', this.onRemoteUpdate as EventListener);
     }
-    // Revisión periódica: no depende solo del evento, así el aviso sale siempre que cambie un contador
-    this.avisoTimer = setInterval(() => this.refreshSala(), 1000);
+    // Revisión periódica ligera: solo se refresca la vista si cambian los contadores (evita cerrar desplegables)
+    this.avisoTimer = setInterval(() => {
+      const s: any = this.salaService.obtenerSalaPorCodigo(this.codigo);
+      const firma = JSON.stringify(s?.estadoMinijuegos?.salidas || {}) + '|' + String(s?.estadoMinijuegos?.notificarSalidas);
+      if (firma !== this.firmaSalidas) {
+        this.firmaSalidas = firma;
+        this.refreshSala();
+      }
+    }, 1000);
   }
 
   ngOnDestroy(): void {
