@@ -13,6 +13,7 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
+  linea: { resumen: 'Cada equipo juega por turnos, sin cronómetro. El capitán ve los eventos desordenados (todos los ven) y los coloca de más antiguo a más reciente con las flechas. Cuando lo tiene, pulsa Resolver: cada evento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 eventos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: 1492 (Colón) va antes que 1605 (El Quijote), que va antes que 1969 (la Luna). Si colocas bien 2 de 3, sumas 2 puntos.' },
   secuencia: { resumen: 'En pantalla aparece una fila de símbolos. Cada símbolo tiene un valor del 0 al 9, que el equipo recibe en sus pistas. Hay que traducir la fila a números, uno por símbolo, y escribirlos seguidos.', ejemplo: 'Ejemplo: pantalla ⬡ ✦ ⬡ · pistas: "⬡ vale 4" y "✦ vale 7" → respuesta: 474.' },
   cableado: { resumen: 'Hay varios cables numerados, cada uno de un color. La regla dice qué cable cortar (por ejemplo, "el azul que sea grueso"). Cada persona recibe datos sobre los cables (grosor, conectado o aislado). Hay que cruzar los datos para saber cuál cumple la regla y responder con su número.', ejemplo: 'Ejemplo: regla "Corta el cable AZUL que sea GRUESO". Pistas: "El cable 2 es fino" y "El cable 4 es grueso" → respuesta: 4.' },
   mapa: { resumen: 'Un robot sale de la S y debe llegar a la G sin pisar muros. Las pistas dibujan filas o columnas con sus muros. Se responde con los movimientos: U (arriba), D (abajo), L (izquierda), R (derecha).', ejemplo: 'Ejemplo: S arriba a la izquierda, G arriba a la derecha y un muro justo en medio. Camino válido: D, R, R, U → respuesta: DRRU.' },
@@ -460,6 +461,13 @@ const VISTAS_GRAFICAS: Record<string, { capitan: VFila[]; ayudante: VFila[] }> =
 
 // Juegos de todo el equipo (sin capitán): una sola pantalla que ven todos, con el aspecto real del juego.
 const VISTAS_UNICAS: Record<string, VFila[]> = {
+  linea: [
+    { txt: '🕰️ Línea de tiempo · Ronda 1 de 3', titulo: true },
+    vfila(vcel('1', 'bg-amber-400 text-slate-950 font-black'), vcel('Descubrimiento de América', 'bg-slate-800 text-white'), vcel('▲▼', 'bg-slate-700 text-cyan-300')),
+    vfila(vcel('2', 'bg-amber-400 text-slate-950 font-black'), vcel('Publicación de El Quijote', 'bg-slate-800 text-white'), vcel('▲▼', 'bg-slate-700 text-cyan-300')),
+    vfila(vcel('3', 'bg-amber-400 text-slate-950 font-black'), vcel('Llegada a la Luna', 'bg-slate-800 text-white'), vcel('▲▼', 'bg-slate-700 text-cyan-300')),
+    { txt: 'Ordenad de más antiguo a más reciente.' }
+  ],
   palabras: [
     { txt: '🔤 La Palabra Más Larga · Ronda 1 de 3', titulo: true },
     vfila(vcel('⏱ 45 s', 'bg-rose-600 text-white font-black')),
@@ -631,7 +639,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
             </ng-container>
           </div>
         </div>
-        <div class="text-xs text-slate-400 text-center">⏱️ {{ est.tiempoTurnoSeg }} segundos. El reloj empieza cuando el capitán pulse Empezar.</div>
+        <div class="text-xs text-slate-400 text-center">{{ est.turno?.tipo === 'linea' ? '⏱️ Sin tiempo: el equipo resuelve sus etapas a su ritmo.' : '⏱️ ' + est.tiempoTurnoSeg + ' segundos. El reloj empieza cuando el capitán pulse Empezar.' }}</div>
         <div *ngIf="puedeEmpezar()" class="text-center">
           <button (click)="empezarTurno()"
                   class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 rounded-xl uppercase text-sm tracking-wide">
@@ -664,9 +672,29 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
+            <div *ngSwitchCase="'linea'" class="space-y-3">
+              <div class="text-xs text-slate-400 text-center">{{ esCapitan ? 'Eres el capitán: ordena los eventos de más antiguo (arriba) a más reciente (abajo).' : 'Todos veis los eventos. El capitán los ordena: podéis dar pistas.' }}</div>
+              <div *ngFor="let it of lineaItems; let i = index; trackBy: trackLinea" [attr.data-idx]="i" class="flex items-center gap-2 bg-slate-950 border-2 rounded-xl p-2 relative" [ngClass]="lineaClase(i)" [style.transform]="rowTransform(i)" [style.transition]="transicionFila(i)" [class.shadow-2xl]="esArrastrado(i)" [class.ring-2]="esArrastrado(i)" [class.ring-cyan-400]="esArrastrado(i)" [style.z-index]="esArrastrado(i) ? 20 : null">
+                <span class="w-7 text-center font-black text-slate-400">{{ i + 1 }}</span>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-bold text-white">{{ it.evento }}</div>
+                  <div class="text-[11px] text-amber-300/80">💡 {{ it.pista }}</div>
+                </div>
+                <div *ngIf="esCapitan && !lineaResuelto" (pointerdown)="iniciarArrastre($event, i)" (pointermove)="moverArrastre($event)" (pointerup)="soltarArrastre()" (pointercancel)="soltarArrastre()" class="touch-none select-none cursor-grab active:cursor-grabbing text-slate-400 text-xl px-3 py-2">⋮⋮</div>
+              </div>
+              <div *ngIf="esCapitan && !lineaResuelto" class="flex gap-2">
+                <button (click)="resolverLinea()" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2 rounded-lg text-xs">✔ Resolver etapa</button>
+              </div>
+              <div *ngIf="lineaResuelto" class="text-center text-sm font-black text-emerald-300">+{{ lineaAciertosEtapa }} puntos en esta etapa ({{ lineaAciertosEtapa }} de {{ lineaItems.length }} bien colocados)</div>
+              <div *ngIf="esCapitan && lineaResuelto" class="flex gap-2">
+                <button (click)="avanzarLinea()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ lineaNivel >= 3 ? 'Terminar turno' : 'Siguiente etapa' }}</button>
+              </div>
+              <div class="text-xs text-slate-300 text-center">Etapa {{ lineaNivel }} de 3 </div>
+            </div>
+
             <div *ngSwitchCase="'secuencia'" class="space-y-3">
               <div class="text-xs text-slate-400 text-center">Memoriza el orden y pide a tu equipo el valor de cada símbolo.</div>
               <div class="flex flex-wrap justify-center gap-2">
@@ -1794,6 +1822,115 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   trackRolId(_: number, r: any): number {
     return r.id;
+  }
+
+  /** Línea de tiempo: estado de la línea actual (null si el turno no es de este juego). */
+  get lineaEstado(): any {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'linea' && t.estadoJ ? JSON.parse(t.estadoJ) : null;
+  }
+
+  get lineaItems(): any[] {
+    return this.lineaEstado?.items || [];
+  }
+
+  get lineaResuelto(): boolean {
+    return !!this.lineaEstado?.resuelto;
+  }
+
+  get lineaNivel(): number {
+    const t: any = this.est?.turno;
+    return t?.nivel || 1;
+  }
+
+  get lineaAciertosEtapa(): number {
+    return this.lineaEstado?.aciertosEtapa || 0;
+  }
+
+  lineaClase(i: number): string {
+    const e = this.lineaEstado;
+    if (!e || !e.estado) return 'border-slate-700';
+    return e.estado[i] ? 'border-emerald-500' : 'border-rose-500';
+  }
+
+  /** Carga el banco de eventos de la línea de tiempo. */
+  async cargarEventosLinea(): Promise<any[]> {
+    try {
+      return await firstValueFrom(this.http.get<any[]>('assets/linea-tiempo/eventos.json'));
+    } catch {
+      return [];
+    }
+  }
+
+  async moverLinea(i: number, dir: number): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    const ok = await this.salaService.moverLineaMinijuego(this.sala.codigo, this.currentName, i, dir);
+    if (!ok) this.error = 'No se ha podido mover ese evento.';
+  }
+
+  /** Arrastre de un evento: el evento sigue al dedo o al ratón y los demás se apartan para hacer sitio. */
+  arrastre: { desde: number; destino: number; dy: number; startY: number; rowH: number } | null = null;
+
+  trackLinea(_: number, it: any): string {
+    return it.id;
+  }
+
+  iniciarArrastre(ev: PointerEvent, i: number): void {
+    if (!this.esCapitan || this.lineaResuelto) return;
+    const handle = ev.currentTarget as HTMLElement;
+    handle.setPointerCapture(ev.pointerId);
+    const fila = handle.closest('[data-idx]') as HTMLElement | null;
+    const rowH = (fila?.offsetHeight || 56) + 8;
+    this.arrastre = { desde: i, destino: i, dy: 0, startY: ev.clientY, rowH };
+    ev.preventDefault();
+  }
+
+  moverArrastre(ev: PointerEvent): void {
+    const a = this.arrastre;
+    if (!a) return;
+    const n = this.lineaItems.length;
+    const dy = ev.clientY - a.startY;
+    const destino = Math.min(n - 1, Math.max(0, a.desde + Math.round(dy / a.rowH)));
+    this.arrastre = { ...a, dy, destino };
+  }
+
+  soltarArrastre(): void {
+    const a = this.arrastre;
+    this.arrastre = null;
+    if (a && a.destino !== a.desde && this.sala && this.currentName) {
+      this.salaService.reordenarLineaMinijuego(this.sala.codigo, this.currentName, a.desde, a.destino);
+    }
+  }
+
+  esArrastrado(i: number): boolean {
+    return !!this.arrastre && this.arrastre.desde === i;
+  }
+
+  /** Transformación de cada fila: la arrastrada sigue al puntero; las que están en medio se apartan. */
+  rowTransform(i: number): string | null {
+    const a = this.arrastre;
+    if (!a) return null;
+    if (i === a.desde) return `translateY(${a.dy}px) scale(1.03)`;
+    if (a.destino > a.desde && i > a.desde && i <= a.destino) return `translateY(${-a.rowH}px)`;
+    if (a.destino < a.desde && i >= a.destino && i < a.desde) return `translateY(${a.rowH}px)`;
+    return null;
+  }
+
+  transicionFila(i: number): string {
+    return this.esArrastrado(i) ? 'none' : 'transform 150ms ease';
+  }
+
+  async resolverLinea(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    await this.salaService.resolverLineaMinijuego(this.sala.codigo, this.currentName);
+  }
+
+  async avanzarLinea(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    await this.salaService.avanzarLineaMinijuego(this.sala.codigo, this.currentName);
   }
 
   async pulsarPuntero(mov: string): Promise<void> {
@@ -3373,6 +3510,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   }
 
   formatear(segundos: number): string {
+    if (segundos > 86400) return 'sin tiempo';
     const s = Math.max(0, Math.floor(segundos));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
@@ -3446,7 +3584,8 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoPal = elegidos.includes('palabra') ? await this.cargarPalabrasJuego() : [];
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0);
+    const eventosLinea = elegidos.includes('linea') ? await this.cargarEventosLinea() : [];
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea);
     if (!ok) this.error = 'No se pudo iniciar la partida. Revisa los capitanes.';
   }
 

@@ -1,6 +1,6 @@
 import { TipoMinijuego } from '../../core/models/sala.model';
 
-export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio'];
+export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea'];
 
 export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   secuencia: '🔣 Símbolos en secuencia',
@@ -27,7 +27,8 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   palabras: '🔤 La Palabra Más Larga',
   subasta: '🧠 La Subasta de Respuestas',
   precio: '🛒 El Precio Justo',
-  balanza: '⚖️ Balanza'
+  balanza: '⚖️ Balanza',
+  linea: '🕰️ Línea de tiempo'
 };
 
 export interface Puzle {
@@ -60,7 +61,7 @@ function repartir(items: string[], n: number): string[] {
 }
 
 /** Genera un puzle del tipo indicado. El nivel sube la dificultad; el resultado es aleatorio. */
-export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: number, usadas: string[] = [], catalogo: string[] = []): Puzle {
+export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: number, usadas: string[] = [], catalogo: any[] = []): Puzle {
   const n = Math.max(1, ayudantes);
   const L = Math.max(1, nivel);
   switch (tipo) {
@@ -89,6 +90,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'palabras': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'subasta': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'precio': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+    case 'linea': return generarLinea(L, n, usadas, catalogo);
   }
 }
 
@@ -2006,9 +2008,43 @@ export function comprobarJuego(tipo: TipoMinijuego, estado: any, solucionTxt: st
   return false;
 }
 
+// ------------------------------------------------------------------
+// Línea de tiempo: se eligen eventos del banco (eventos.json), se ordenan por fecha y el equipo los ordena.
+// Nivel 1 = eventos de nivel 1; sube la dificultad con más eventos y más niveles. Sin fechas repetidas.
+// ------------------------------------------------------------------
+export function generarLinea(L: number, n: number, usadas: string[] = [], eventos: any[] = []): Puzle {
+  const niveles = L <= 1 ? [1] : L <= 3 ? [1, 2] : [1, 2, 3];
+  const k = Math.min(5, 2 + L);                       // etapa 1: 3 eventos, etapa 2: 4, etapa 3: 5
+  let candidatos = eventos.filter(e => niveles.includes(e.nivel) && !usadas.includes(e.id));
+  if (candidatos.length < k) candidatos = eventos.filter(e => niveles.includes(e.nivel));
+  if (candidatos.length < k) candidatos = eventos;
+  const elegidos: any[] = [];
+  for (const e of barajar(candidatos)) {
+    if (elegidos.length >= k) break;
+    if (elegidos.some(x => x.anio === e.anio)) continue;
+    elegidos.push(e);
+  }
+  const ordenados = [...elegidos].sort((a, b) => (a.anio - b.anio) || ((a.mes || 0) - (b.mes || 0)));
+  let inicial = barajar(elegidos);
+  for (let i = 0; i < 10 && inicial.every((e, j) => e.id === ordenados[j]?.id); i++) inicial = barajar(elegidos);
+  return {
+    panel: {},
+    pistas: Array.from({ length: n }, () => ''),
+    solucion: ordenados.map(e => e.id),
+    estadoInicial: {
+      items: inicial.map(e => ({ id: e.id, evento: e.evento, pista: e.pista })),
+      correctos: ordenados.map(e => e.id),
+      ids: elegidos.map(e => e.id),
+      mejor: 0,
+      estado: null,
+      fallo: null
+    }
+  };
+}
+
 /** Comprueba la respuesta según el tipo de puzle. */
 export function validarRespuesta(tipo: TipoMinijuego, solucion: any, respuesta: string): boolean {
-  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon') return false; // se decide con botones, no con respuesta escrita
+  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea') return false; // se decide con botones, no con respuesta escrita
   const texto = (respuesta || '').trim();
   switch (tipo) {
     case 'secuencia':

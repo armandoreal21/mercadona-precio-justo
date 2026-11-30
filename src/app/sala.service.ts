@@ -2046,8 +2046,9 @@ export class SalaService {
     if (tipo === 'palabras') { this.crearTurnoPalabras(sala, est); return; }
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
     if (tipo === 'precio') { this.crearTurnoPrecio(sala, est); return; }
-    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], (est as any).palabrasCfg?.catalogo || []);
+    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : ((est as any).palabrasCfg?.catalogo || []));
     if (tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
+    if (tipo === 'linea') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
     const ahora = Date.now();
     est.turno = {
       equipoId, ronda: est.ronda, tipo, nivel: 1, panel: p.panel, pistas: p.pistas, solucion: p.solucion,
@@ -2059,8 +2060,9 @@ export class SalaService {
   /** Tras un acierto, sustituye el puzle por otro del siguiente nivel. */
   private siguientePuzleMinijuego(sala: Sala, est: EstadoMinijuegos): void {
     const t = est.turno!;
-    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], (est as any).palabrasCfg?.catalogo || []);
+    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], t.tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : ((est as any).palabrasCfg?.catalogo || []));
     if (t.tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
+    if (t.tipo === 'linea') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
     t.nivel += 1;
     t.panel = p.panel;
     t.pistas = p.pistas;
@@ -2131,7 +2133,7 @@ export class SalaService {
     });
   }
 
-  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }, penalizacionSimonSeg = 5): Promise<boolean> {
+  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }, penalizacionSimonSeg = 5, eventosLinea: any[] = []): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       if (est.fase !== 'esperando') return false;
@@ -2145,6 +2147,7 @@ export class SalaService {
       est.tiempoTurnoSeg = Math.min(300, Math.max(15, Math.round(tiempoSeg || SEG_TURNO_DEFAULT)));
       (est as any).mostrarMetaAyudantes = !!mostrarMeta;
       (est as any).penalizacionSimonMs = Math.round(Math.min(30, Math.max(0, Number(penalizacionSimonSeg) || 0)) * 1000);
+      (est as any).lineaCfg = { eventos: eventosLinea };
       (est as any).juegosElegidos = [...juegos];
       (est as any).palabrasCfg = configPalabras || (est as any).palabrasCfg || { rondas: 3, tiempoSeg: 45, numLetras: 10, dificultad: 'facil' };
       (est as any).subastaCfg = configSubasta || (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
@@ -2193,6 +2196,89 @@ export class SalaService {
     });
   }
 
+  /** Línea de tiempo: el capitán cambia de sitio un evento (dir -1 sube, 1 baja). */
+  async moverLineaMinijuego(codigo: string, usuario: string, idx: number, dir: number): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || !t.estadoJ || t.tipo !== 'linea') return false;
+      if (Date.now() >= t.finMs) {
+        this.cerrarTurnoMinijuego(sala, est);
+        sala.updatedAt = Date.now();
+        return true;
+      }
+      if (est.capitanes[t.equipoId] !== usuario) return false;
+      const e = JSON.parse(t.estadoJ);
+      if (e.resuelto) return false;
+      const j = idx + dir;
+      if (j < 0 || j >= e.items.length) return false;
+      [e.items[idx], e.items[j]] = [e.items[j], e.items[idx]];
+      e.estado = null;
+      t.estadoJ = JSON.stringify(e);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Línea de tiempo: arrastrar un evento de una posición a otra (solo el capitán, antes de resolver). */
+  async reordenarLineaMinijuego(codigo: string, usuario: string, desde: number, hasta: number): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || !t.estadoJ || t.tipo !== 'linea') return false;
+      if (est.capitanes[t.equipoId] !== usuario) return false;
+      const e = JSON.parse(t.estadoJ);
+      if (e.resuelto) return false;
+      if (desde < 0 || hasta < 0 || desde >= e.items.length || hasta >= e.items.length || desde === hasta) return false;
+      const [it] = e.items.splice(desde, 1);
+      e.items.splice(hasta, 0, it);
+      e.estado = null;
+      t.estadoJ = JSON.stringify(e);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Línea de tiempo: el capitán resuelve la etapa. Cada evento bien colocado suma 1 punto; se muestran los puntos. */
+  async resolverLineaMinijuego(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || !t.estadoJ || t.tipo !== 'linea') return false;
+      if (est.capitanes[t.equipoId] !== usuario) return false;
+      const e = JSON.parse(t.estadoJ);
+      if (e.resuelto) return false;
+      const estado: boolean[] = e.items.map((it: any, i: number) => it.id === e.correctos[i]);
+      const aciertos = estado.filter(Boolean).length;
+      e.resuelto = true;
+      e.estado = estado;
+      e.aciertosEtapa = aciertos;
+      t.aciertos += aciertos;
+      t.estadoJ = JSON.stringify(e);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Línea de tiempo: el capitán pasa a la siguiente etapa (3 -> 4 -> 5 eventos). Tras la 3.ª, termina el turno del equipo. */
+  async avanzarLineaMinijuego(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || !t.estadoJ || t.tipo !== 'linea') return false;
+      if (est.capitanes[t.equipoId] !== usuario) return false;
+      const e = JSON.parse(t.estadoJ);
+      if (!e.resuelto) return false;
+      if (t.nivel >= 3) {
+        this.cerrarTurnoMinijuego(sala, est);
+      } else {
+        this.siguientePuzleMinijuego(sala, est);
+      }
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
   /** Admin: activa o desactiva los avisos de salida para todos. */
   async setNotificarSalidas(codigo: string, usuario: string, activo: boolean): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
@@ -2230,6 +2316,7 @@ export class SalaService {
       t.iniciado = true;
       t.inicioMs = Date.now();
       t.finMs = t.inicioMs + est.tiempoTurnoSeg * 1000;
+      if (t.tipo === 'linea') t.finMs = Number.MAX_SAFE_INTEGER; // línea de tiempo: sin cronómetro
       // Palabras, subasta y precio: el reloj de su ronda arranca al pulsar Empezar, no al crearse
       if (t.tipo === 'palabras' && (t as any).palabras) (t as any).palabras.tiempoFin = t.inicioMs + (t as any).palabras.tiempoSeg * 1000;
       if (t.tipo === 'subasta' && (t as any).subasta) (t as any).subasta.tiempoFin = t.inicioMs + (t as any).subasta.tiempoSeg * 1000;
