@@ -13,6 +13,7 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
+  dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 2 puntos). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   linea: { resumen: 'Cada equipo juega por turnos, sin cronómetro. El capitán ve los eventos desordenados (todos los ven) y los coloca de más antiguo a más reciente con las flechas. Cuando lo tiene, pulsa Resolver: cada evento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 eventos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: 1492 (Colón) va antes que 1605 (El Quijote), que va antes que 1969 (la Luna). Si colocas bien 2 de 3, sumas 2 puntos.' },
   secuencia: { resumen: 'En pantalla aparece una fila de símbolos. Cada símbolo tiene un valor del 0 al 9, que el equipo recibe en sus pistas. Hay que traducir la fila a números, uno por símbolo, y escribirlos seguidos.', ejemplo: 'Ejemplo: pantalla ⬡ ✦ ⬡ · pistas: "⬡ vale 4" y "✦ vale 7" → respuesta: 474.' },
   cableado: { resumen: 'Hay varios cables numerados, cada uno de un color. La regla dice qué cable cortar (por ejemplo, "el azul que sea grueso"). Cada persona recibe datos sobre los cables (grosor, conectado o aislado). Hay que cruzar los datos para saber cuál cumple la regla y responder con su número.', ejemplo: 'Ejemplo: regla "Corta el cable AZUL que sea GRUESO". Pistas: "El cable 2 es fino" y "El cable 4 es grueso" → respuesta: 4.' },
@@ -683,9 +684,31 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'dibujo') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
+            <div *ngSwitchCase="'dibujo'" class="space-y-3">
+              <div class="text-xs text-slate-400 text-center">Categoría: <span class="text-white font-bold">{{ dibPanel?.categoria }}</span></div>
+              <div *ngIf="esCapitan && !dibValidando" class="text-center text-white font-black">Dibuja: "{{ dibPanel?.texto }}"</div>
+              <svg viewBox="0 0 400 300" class="w-full h-auto bg-white rounded-xl touch-none" [class.cursor-crosshair]="esCapitan && !dibValidando" (pointerdown)="dibInicio($event)" (pointermove)="dibMover($event)" (pointerup)="dibFin()" (pointercancel)="dibFin()">
+                <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div *ngIf="esCapitan && !dibValidando" class="grid grid-cols-2 gap-2">
+                <button (click)="dibLimpiar()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">🧹 Borrar dibujo</button>
+                <button (click)="dibAcierto()" class="bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
+              </div>
+              <div *ngIf="dibValidando" class="bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-2">
+                <div class="text-xs text-slate-300 text-center">{{ dibPuedeValidar ? 'Valida: marca solo los aciertos que el equipo hizo de verdad.' : 'El capitán del otro equipo está validando los aciertos.' }}</div>
+                <label *ngFor="let r of dibReclamadas; let i = index" class="flex items-center gap-2 text-sm text-white">
+                  <input type="checkbox" [disabled]="!dibPuedeValidar" [checked]="dibDecisiones[i] !== false" (change)="dibDecisiones[i] = $any($event.target).checked" />
+                  {{ r }}
+                </label>
+                <button *ngIf="dibPuedeValidar" (click)="dibConfirmarValidacion()" class="w-full bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Confirmar validación</button>
+              </div>
+              <div class="text-xs text-slate-300 text-center">Cada Siguiente cuenta como acierto. El rival desmarca los que no sean válidos. Cada válido suma 2 puntos.</div>
+            </div>
+
             <div *ngSwitchCase="'linea'" class="space-y-3">
               <div class="text-xs text-slate-400 text-center">{{ esCapitan ? 'Eres el capitán: ordena los eventos de más antiguo (arriba) a más reciente (abajo).' : 'Todos veis los eventos. El capitán los ordena: podéis dar pistas.' }}</div>
               <div *ngFor="let it of lineaItems; let i = index; trackBy: trackLinea" [attr.data-idx]="i" class="flex items-center gap-2 bg-slate-950 border-2 rounded-xl p-2 relative" [ngClass]="lineaClase(i)" [style.transform]="rowTransform(i)" [style.transition]="transicionFila(i)" [class.shadow-2xl]="esArrastrado(i)" [class.ring-2]="esArrastrado(i)" [class.ring-cyan-400]="esArrastrado(i)" [style.z-index]="esArrastrado(i) ? 20 : null">
@@ -1937,6 +1960,108 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   transicionFila(i: number): string {
     return this.esArrastrado(i) ? 'none' : 'transform 150ms ease';
+  }
+
+  // Dibújalo: estado del dibujo y de la validación
+  dibActual: number[][] = [];
+  dibDibujando = false;
+  dibDecisiones: boolean[] = [];
+
+  get dibPanel(): any {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'dibujo' ? t.panel : null;
+  }
+
+  get dibValidando(): boolean {
+    const t: any = this.est?.turno;
+    if (!t || t.tipo !== 'dibujo') return false;
+    return !!t.validando || ((t.reclamadas || []).length > 0 && this.ahora >= t.finMs);
+  }
+
+  get dibReclamadas(): string[] {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'dibujo' ? (t.reclamadas || []) : [];
+  }
+
+  get dibPuedeValidar(): boolean {
+    const t: any = this.est?.turno;
+    if (!t) return false;
+    const caps: Record<string, string> = this.est?.capitanes || {};
+    const rival = Object.keys(caps).find(e => e !== t.equipoId);
+    return (!!rival && caps[rival] === this.currentName) || !!this.isAdmin;
+  }
+
+  get dibTrazos(): string[] {
+    return ((this.dibPanel?.trazos || []) as number[][][]).map(tr => tr.map(p => p.join(',')).join(' '));
+  }
+
+  get dibActualStr(): string {
+    return this.dibActual.map(p => p.join(',')).join(' ');
+  }
+
+  private dibXY(ev: PointerEvent): number[] {
+    const svg = ev.currentTarget as unknown as SVGSVGElement;
+    const r = svg.getBoundingClientRect();
+    return [Math.round((ev.clientX - r.left) / r.width * 400), Math.round((ev.clientY - r.top) / r.height * 300)];
+  }
+
+  dibInicio(ev: PointerEvent): void {
+    if (!this.esCapitan || this.dibValidando) return;
+    (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
+    this.dibDibujando = true;
+    this.dibActual = [this.dibXY(ev)];
+  }
+
+  dibMover(ev: PointerEvent): void {
+    if (!this.dibDibujando) return;
+    this.dibActual = [...this.dibActual, this.dibXY(ev)];
+  }
+
+  async dibFin(): Promise<void> {
+    if (!this.dibDibujando) return;
+    this.dibDibujando = false;
+    const trazo = this.dibActual;
+    this.dibActual = [];
+    if (trazo.length >= 2 && this.sala && this.currentName) {
+      await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, trazo);
+    }
+  }
+
+  async dibLimpiar(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    await this.salaService.limpiarDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async dibAcierto(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.dibDecisiones = [];
+    await this.salaService.marcarAciertoDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async dibPasar(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    await this.salaService.pasarDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async dibTerminar(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.dibDecisiones = [];
+    await this.salaService.terminarDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async dibConfirmarValidacion(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    const decisiones = this.dibReclamadas.map((_, i) => this.dibDecisiones[i] !== false);
+    this.dibDecisiones = [];
+    await this.salaService.validarDibujo(this.sala.codigo, this.currentName, decisiones);
+  }
+
+  async cargarBancoDibujo(): Promise<any[]> {
+    try {
+      return await firstValueFrom(this.http.get<any[]>('assets/dibujo/banco.json'));
+    } catch {
+      return [];
+    }
   }
 
   /** El admin cierra el turno de la línea de tiempo (si el capitán no puede seguir). La etapa en curso no suma puntos. */
@@ -3611,12 +3736,13 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoPal = elegidos.includes('palabra') ? await this.cargarPalabrasJuego() : [];
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
+    const bancoDibujo = elegidos.includes('dibujo') ? await this.cargarBancoDibujo() : [];
     const eventosLinea = elegidos.includes('linea') ? (await this.cargarEventosLinea()).filter(e => e.anio >= Number(this.anioDesdeLineaBorrador) && e.anio <= Number(this.anioHastaLineaBorrador)) : [];
     if (elegidos.includes('linea') && eventosLinea.length < 5) {
       this.error = `Solo hay ${eventosLinea.length} eventos entre ${this.anioDesdeLineaBorrador} y ${this.anioHastaLineaBorrador}. Amplía el rango (hacen falta al menos 5).`;
       return;
     }
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea);
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo);
     if (!ok) this.error = 'No se pudo iniciar la partida. Revisa los capitanes.';
   }
 
