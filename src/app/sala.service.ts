@@ -2131,7 +2131,7 @@ export class SalaService {
     });
   }
 
-  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }): Promise<boolean> {
+  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }, penalizacionSimonSeg = 5): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       if (est.fase !== 'esperando') return false;
@@ -2144,6 +2144,7 @@ export class SalaService {
       est.equiposOrden = equipos;
       est.tiempoTurnoSeg = Math.min(300, Math.max(15, Math.round(tiempoSeg || SEG_TURNO_DEFAULT)));
       (est as any).mostrarMetaAyudantes = !!mostrarMeta;
+      (est as any).penalizacionSimonMs = Math.round(Math.min(30, Math.max(0, Number(penalizacionSimonSeg) || 0)) * 1000);
       (est as any).juegosElegidos = [...juegos];
       (est as any).palabrasCfg = configPalabras || (est as any).palabrasCfg || { rondas: 3, tiempoSeg: 45, numLetras: 10, dificultad: 'facil' };
       (est as any).subastaCfg = configSubasta || (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
@@ -2473,7 +2474,7 @@ export class SalaService {
       if (!res.ok) return false;
       if (res.error) {
         t.errores += 1;
-        t.finMs -= PENALIZACION_ERROR_MS;
+        t.finMs -= (est as any).penalizacionSimonMs ?? PENALIZACION_ERROR_MS;
       }
       if (res.acierto) {
         // Secuencia completa: módulo nuevo y el reparto de la tabla gira
@@ -3345,7 +3346,8 @@ export class SalaService {
       mostrarMetaAyudantes: previo.mostrarMetaAyudantes,
       palabrasCfg: previo.palabrasCfg,
       subastaCfg: previo.subastaCfg,
-      precioCfg: previo.precioCfg
+      precioCfg: previo.precioCfg,
+      penalizacionSimonMs: previo.penalizacionSimonMs
     })) : null;
     const ok = await this.reiniciarMinijuegosBase(codigo);
     if (ok && conservar) {

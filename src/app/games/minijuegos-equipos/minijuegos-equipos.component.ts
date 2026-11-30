@@ -13,31 +13,449 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
-  secuencia: { resumen: 'Os mostramos una secuencia de símbolos. Hay que decir cuál va después.', ejemplo: 'Ejemplo: ▲ ● ▲ ● ▲ → la respuesta es ●' },
-  cableado: { resumen: 'Hay varios cables. El capitán toca el que indica la pista.', ejemplo: 'Ejemplo: si la pista dice "corta el cable 3", se toca el cable nº 3.' },
-  mapa: { resumen: 'El robot sale de la S y tiene que llegar a la G sin chocar con muros. El capitán lo mueve con las flechas.', ejemplo: 'Ejemplo: tus pistas indican dónde hay muros. Avanza solo por casillas libres.' },
-  codigo: { resumen: 'Hay que introducir un código de dígitos. Cada pista da un dígito.', ejemplo: 'Ejemplo: "primer dígito: el doble de 4" → 8.' },
-  metro: { resumen: 'Hay que calcular los transbordos mínimos entre dos estaciones usando el mapa de líneas.', ejemplo: 'Ejemplo: de Origen a Destino con un transbordo → respuesta: 1.' },
-  ecuacion: { resumen: 'Hay que resolver una operación cuyo resultado falta.', ejemplo: 'Ejemplo: 7 + 5 = ? → 12.' },
-  palabra: { resumen: 'Todos veis las letras desordenadas en pantalla. Quien descubra la palabra se la dice en voz alta al capitán, y el capitán la escribe.', ejemplo: 'Ejemplo: ver A-S-O-C y decir "CASO".' },
-  carrera: { resumen: 'Hay corredores y un objetivo. Hay que decir en qué posición llegó.', ejemplo: 'Ejemplo: si el objetivo llegó 2º → respuesta: 2.' },
-  torres: { resumen: 'Hay que pasar todos los discos a otra torre. Un disco grande nunca va sobre uno pequeño.', ejemplo: 'Ejemplo: toca la torre de origen y después la de destino.' },
-  pinta: { resumen: 'Hay que pintar la cuadrícula igual que el patrón de la pista. El capitán toca las casillas para cambiar su color.', ejemplo: 'Ejemplo: la fila 1 de la pista es azul, rojo, azul.' },
-  mezcla: { resumen: 'Hay que mezclar colores hasta igualar el objetivo. El capitán sube o baja cada color.', ejemplo: 'Ejemplo: más azul y menos rojo para igualar el color objetivo.' },
-  deslizante: { resumen: 'Puzle de fichas numeradas con un hueco. Hay que deslizarlas hasta ordenarlas.', ejemplo: 'Ejemplo: toca una ficha que esté junto al hueco para moverla.' },
-  fraude: { resumen: 'Pasan piezas por la cinta. Sin ver las especificaciones, decide si cada pieza se ACEPTA o se RECHAZA según las normas que os dictan vuestros compañeros. Las normas cambian a mitad de cinta.', ejemplo: 'Ejemplo: "Se RECHAZAN las piezas de forma cuadrada y con arandela." Pieza cuadrada con arandela → Rechazar.' },
-  reactor: { resumen: 'El reactor se está quedando sin presión. El capitán ve las alertas; cada persona tiene sus propios controles y hay que girarlos a la posición correcta. Cada alerta necesita dos controles de personas distintas.', ejemplo: 'Ejemplo: "Fuga en Refrigeración" necesita la Válvula 2 en la posición 3 y el Interruptor 5 en la posición 1.' },
-  puntero: { resumen: 'Hay que llevar el cursor láser a la diana antes de que acabe el tiempo. El capitán ve el mapa; cada persona tiene uno o varios botones, y los controles rotan tras cada acierto.', ejemplo: 'Ejemplo: "¡X a la derecha! ¡Y arriba! ¡Cuidado con la mina!"' },
-  semaforo: { resumen: 'Hay un cruce con coches que llegan de cuatro calles. Cada persona controla un semáforo y el tráfico avanza con cada cambio de luz. Si dos coches se cruzan sin verde, chocan.', ejemplo: 'Ejemplo: "¡Norte, verde! ¡Sur, rojo, que viene uno del Este!"' },
-  barco: { resumen: 'Un barco avanza por un canal con rocas. Los remos de avance lo llevan una fila más abajo; los de atrás, una fila más arriba. Una roca hace perder 5 segundos; la orilla solo frena el barco. Llegar al puerto es el acierto.', ejemplo: 'Ejemplo: "¡Derecha! ¡Izquierda! ¡Cuidado, roca a la derecha!"' },
-  cocina: { resumen: 'Hay que preparar un plato: echar los ingredientes en el orden de la receta, cada uno en su sartén, y dejar cada fuego en su punto. El plato sale solo cuando está listo. Un error resta 5 segundos.', ejemplo: 'Ejemplo: "¡Tomate en el fuego 1! ¡Fuego 2, sube una! ¡Ya está, sale el plato!"' },
-  grua: { resumen: 'Hay que llevar una caja del suelo a la zona de destino con una grúa. Cada persona tiene un control: mover el gancho, subir o bajar el cable, o agarrar y soltar. Los edificios solo se cruzan con el cable arriba. Un error resta 5 segundos.', ejemplo: 'Ejemplo: "¡Adelante! ¡Bajar cable, que ya estamos encima! ¡Pinza, agarra!"' },
+  secuencia: { resumen: 'En pantalla aparece una fila de símbolos. Cada símbolo tiene un valor del 0 al 9, que el equipo recibe en sus pistas. Hay que traducir la fila a números, uno por símbolo, y escribirlos seguidos.', ejemplo: 'Ejemplo: pantalla ⬡ ✦ ⬡ · pistas: "⬡ vale 4" y "✦ vale 7" → respuesta: 474.' },
+  cableado: { resumen: 'Hay varios cables numerados, cada uno de un color. La regla dice qué cable cortar (por ejemplo, "el azul que sea grueso"). Cada persona recibe datos sobre los cables (grosor, conectado o aislado). Hay que cruzar los datos para saber cuál cumple la regla y responder con su número.', ejemplo: 'Ejemplo: regla "Corta el cable AZUL que sea GRUESO". Pistas: "El cable 2 es fino" y "El cable 4 es grueso" → respuesta: 4.' },
+  mapa: { resumen: 'Un robot sale de la S y debe llegar a la G sin pisar muros. Las pistas dibujan filas o columnas con sus muros. Se responde con los movimientos: U (arriba), D (abajo), L (izquierda), R (derecha).', ejemplo: 'Ejemplo: S arriba a la izquierda, G arriba a la derecha y un muro justo en medio. Camino válido: D, R, R, U → respuesta: DRRU.' },
+  codigo: { resumen: 'Hay que adivinar un código de dígitos. Cada pista descarta combinaciones: un dígito exacto, si es par o impar, si dos dígitos son iguales o cuánto suman. Hay que escribir el código completo.', ejemplo: 'Ejemplo: código de 3 cifras. Pistas: "El dígito 1 es 4", "El dígito 3 es 9" y "La suma de todos es 15" → 4 + ? + 9 = 15 → respuesta: 429.' },
+  metro: { resumen: 'Hay varias líneas de metro con sus estaciones. Hay que ir de la estación origen a la destino con el menor número de transbordos. Cambiar de línea en una estación cuenta como un transbordo. Las líneas cerradas por obras no sirven.', ejemplo: 'Ejemplo: de Plaza Norte a Puente Real. Línea azul: Plaza Norte → Mercado. Línea roja: Mercado → Puente Real. Respuesta: 1 transbordo (en Mercado).' },
+  ecuacion: { resumen: 'La operación usa símbolos en lugar de signos. Cada símbolo es una operación (suma, resta, multiplicación o división exacta) y las pistas dicen cuál. Hay que calcular el resultado.', ejemplo: 'Ejemplo: pantalla 8 ▲ 3. Pista: "▲ es la resta" → 8 − 3 = 5 → respuesta: 5.' },
+  palabra: { resumen: 'Todos veis las letras desordenadas en pantalla. Quien descubra la palabra la dice en voz alta y el capitán la escribe. Vale cualquier palabra real que se pueda formar con esas letras, usando cada una una sola vez.', ejemplo: 'Ejemplo: en pantalla aparecen O · S · A · C · A → la palabra es CASA.' },
+  carrera: { resumen: 'Se muestran corredores y un objetivo. Las pistas comparan sus llegadas: quién llegó antes, en qué puesto o si está entre los tres primeros. Hay que deducir el puesto final del objetivo.', ejemplo: 'Ejemplo: pista "Marta llegó en la posición 2" y pregunta por Marta → respuesta: 2.' },
+  torres: { resumen: 'Hay tres torres y varios discos de distinto tamaño. Al principio están todos en la torre 1. Hay que pasarlos a las torres de la pista. Solo se mueve el disco de arriba, y nunca un disco grande sobre uno pequeño.', ejemplo: 'Ejemplo: toca la torre 1 y después la torre 3 para mover su disco de arriba. Si la pista dice "Torre 3, de abajo a arriba: 3, 2, 1", el disco grande es el primero en ir a la torre 3.' },
+  pinta: { resumen: 'Hay una cuadrícula en blanco y las pistas describen cada fila con sus colores. Cada toque en una casilla cambia su color en este orden: blanco, azul, rojo, verde, amarillo. Hay que dejarla igual que el patrón.', ejemplo: 'Ejemplo: pista de la fila 1: azul, rojo, blanco → casilla 1 azul, casilla 2 roja, casilla 3 sin color.' },
+  mezcla: { resumen: 'Hay un color objetivo que hay que igualar mezclando rojo, azul y amarillo. Las pistas dicen cuántas partes de cada color lleva la mezcla. Sube o baja cada color con sus botones hasta igualar el objetivo.', ejemplo: 'Ejemplo: pistas "Rojo: 2 partes", "Azul: 1 parte", "Amarillo: 0". Sube el rojo dos veces y el azul una vez.' },
+  deslizante: { resumen: 'Hay fichas numeradas y un hueco. Solo se puede mover una ficha que esté justo al lado del hueco. Hay que dejar las fichas en orden, con el hueco al final.', ejemplo: 'Ejemplo: tablero 1 2 3 / 4 _ 6 / 7 5 8. Toca el 5 (junto al hueco) → 1 2 3 / 4 5 6 / 7 _ 8. Toca el 8 → 1 2 3 / 4 5 6 / 7 8 _. Listo.' },
+  fraude: { resumen: 'Pasan piezas por la cinta: cada una tiene forma, color y puede llevar arandela. Vuestros compañeros os dan normas (por ejemplo, "se RECHAZAN las piezas azules"). Hay que ACEPTAR o RECHAZAR cada pieza. A mitad de cinta cambia la norma, así que atención.', ejemplo: 'Ejemplo: norma 1 "Se RECHAZAN las piezas redondas". Pieza redonda → RECHAZAR. Pieza cuadrada → ACEPTAR.' },
+  reactor: { resumen: 'Aparecen alertas en pantalla que solo ve el capitán. Cada alerta exige girar ciertos controles hasta su posición. Los controles están repartidos: cada persona tiene los suyos y los gira cuando el capitán lo pide. Cada alerta necesita controles de personas distintas.', ejemplo: 'Ejemplo: la alerta "Fuga en Refrigeración" pide la Válvula 2 en posición 3 y el Interruptor 5 en posición 1. Cada persona gira su control hasta marcar esa posición.' },
+  puntero: { resumen: 'El cursor láser sale de la casilla de inicio y hay que llevarlo a la diana. Los muros lo paran y las minas lo devuelven a la salida. Cada botón (izquierda, derecha, arriba, abajo) lo maneja una persona del equipo.', ejemplo: 'Ejemplo: la diana está a la derecha y abajo. El capitán pide "¡Derecha!" (la tiene Ana) y "¡Abajo!" (la tiene Luis), esquivando las minas.' },
+  semaforo: { resumen: 'Un cruce con coches que llegan por cuatro calles: Norte, Sur, Este y Oeste. Cada persona controla un semáforo y el tráfico avanza con cada cambio de luz. Un coche con verde cruza. Si cruza mientras un coche del eje contrario está sin verde, chocan.', ejemplo: 'Ejemplo: Norte en verde deja pasar su coche. Si a la vez hay un coche del Este esperando en rojo, chocan: mejor cambiar primero Norte a rojo.' },
+  barco: { resumen: 'Un barco avanza por un canal con rocas. Los remos "Derecha" e "Izquierda" bajan una fila moviendo el barco en diagonal; los de atrás lo suben. Una roca bloquea la remada y cuesta 5 segundos. Llegar al puerto de abajo es el acierto.', ejemplo: 'Ejemplo: el barco está en el centro. "Derecha" lo mueve en diagonal hacia abajo a la derecha y "Izquierda" hacia abajo a la izquierda. Si hay roca en esa diagonal, se pierden 5 segundos.' },
+  cocina: { resumen: 'Hay que preparar un plato. Los ingredientes se echan en el orden de la receta y cada uno en la sartén que le toca (1 o 2). Además, cada fuego debe quedar en el punto que marca el panel. Cada persona controla un ingrediente o un fuego. Un error resta 5 segundos.', ejemplo: 'Ejemplo: receta Tomate (sartén 1), después Arroz (sartén 2). Echar el Arroz primero es un error. Orden correcto: Tomate en sartén 1, luego Arroz en sartén 2, y los fuegos al punto.' },
+  grua: { resumen: 'Hay que llevar la caja del suelo a la zona de destino con una grúa. Cada persona tiene un control: mover (izquierda, derecha, adelante, atrás), subir o bajar el cable, o la pinza. La pinza solo agarra a nivel del suelo, encima de la caja. Los edificios solo se cruzan con el cable arriba. Soltar fuera del destino resta 5 segundos.', ejemplo: 'Ejemplo: 1) Mover hasta encima de la caja. 2) Pinza para agarrar. 3) Subir, mover hasta el destino y bajar. 4) Pinza para soltar → caja entregada.' },
   quien: { resumen: 'La pantalla muestra una palabra y el módulo tiene seis botones. El manual está repartido entre el equipo: cada persona tiene una parte. Hay que averiguar qué botón pulsar en cada etapa, y solo el capitán pulsa. Un fallo resta 5 segundos.', ejemplo: 'Ejemplo: "La pantalla dice MONITOR. ¿Quién tiene MONITOR? Posición 6. ¿Qué botón hay en la 6? VA. ¿Quién tiene VA?"' },
   subasta: { resumen: 'Se propone una categoría y todos escribís respuestas a la vez. Cada equipo elige las suyas y confirma; el árbitro (admin) invalida las que no valgan. Cada respuesta válida suma punto (2 en difícil). El equipo con más puntos gana la ronda interna.', ejemplo: 'Ejemplo: categoría "Animales de granja": todos escribís lo que se os ocurra, eligís las mejores y confirmáis.' },
   precio: { resumen: 'Todos adivináis el precio de un producto del catálogo. Cada uno pone su apuesta sin ver las de los demás. Puntúan los más cercanos, con bonus por acertar exacto. Gana quien más puntos acumule; su equipo suma el punto del minijuego.', ejemplo: 'Ejemplo: "Yo digo 2,50 €." Si el precio real es 2,40 €, sumas 10 puntos si eres el más cercano.' },
   palabras: { resumen: 'Todos los equipos buscan la palabra más larga con las letras que aparecen en pantalla, a la vez. Hay varias rondas internas; el equipo que gane más rondas suma el punto del minijuego. Si las palabras se empatan, ganan los dos equipos esa ronda.', ejemplo: 'Ejemplo: "Con las letras A, R, T, O, S, E, N, I, L, P, todos escribid la palabra más larga que podáis formar."' },
-  simon: { resumen: 'El módulo muestra un código y una secuencia de destellos de colores. Cada destello hay que responderlo con el color que indica la tabla de ese código. Hay códigos parecidos que sirven de trampa: hay que mirar siempre el código que dice el capitán. Solo el capitán pulsa; un error resta 5 segundos.', ejemplo: 'Ejemplo: "Código 263: el destello rojo se responde con el azul. ¿Quién tiene el rojo?"' },
-  balanza: { resumen: 'Hay objetos con peso. Hay que repartirlos para que las dos bandejas pesen lo mismo.', ejemplo: 'Ejemplo: pasa objetos de la mesa a cada bandeja hasta que pesen igual.' }
+  simon: { resumen: 'El módulo muestra un código y una secuencia de destellos de colores. Cada destello hay que responderlo con el color que indica la tabla de ese código. Hay códigos parecidos que sirven de trampa: hay que mirar siempre el código que dice el capitán. Solo el capitán pulsa; cada error resta tiempo según la configuración del admin.', ejemplo: 'Ejemplo: "Código 263: el destello rojo se responde con el azul. ¿Quién tiene el rojo?"' },
+  balanza: { resumen: 'Hay objetos, cada uno con un peso que aparece en las pistas. Hay que repartirlos en dos bandejas para que pesen lo mismo. Todos los objetos deben quedar en alguna bandeja.', ejemplo: 'Ejemplo: 🍎 pesa 3, 🧱 pesa 5, 📦 pesa 8. Bandeja A: 🍎 y 🧱 (8). Bandeja B: 📦 (8). Pesan igual.' }
+};
+
+// Vista visual: lo que ve el capitán y lo que ve el equipo (ayudantes). Ejemplos ilustrativos.
+const VISTAS_TEXTO: Record<string, { capitan: string[]; ayudante: string[] }> = {
+  secuencia: {
+    capitan: ['Fila de símbolos:   ⬡  ✦  ⬡', 'Escribe el valor de cada uno, seguidos.'],
+    ayudante: ['⬡ vale 4', '✦ vale 7']
+  },
+  cableado: {
+    capitan: ['Regla: corta el cable AZUL que sea GRUESO', '', '  1 🔴 rojo    2 🔵 azul    3 🟢 verde', '  4 🔵 azul    5 🟡 amarillo'],
+    ayudante: ['El cable 2 es fino.', 'El cable 4 es grueso.', 'El cable 1 NO está conectado.']
+  },
+  mapa: {
+    capitan: ['┌───┬───┬───┐', '│ 🤖 │   │ 🏁 │', '├───┼───┼───┤', '│   │   │   │', '└───┴───┴───┘', 'Mueves el robot con las flechas.'],
+    ayudante: ['Fila 1:   🤖  ⬛  🏁', 'Fila 2:   ⬜  ⬜  ⬜', 'Fila 3:   ⬜  ⬜  ⬜', '⬛ = muro, no se puede pasar']
+  },
+  codigo: {
+    capitan: ['Código de 3 cifras:', '   [ _ ]  [ _ ]  [ _ ]'],
+    ayudante: ['El dígito 1 es 4.', 'El dígito 3 es 9.', 'La suma de todos es 15.']
+  },
+  metro: {
+    capitan: ['Origen:   🟢 Plaza Norte', 'Destino:  🏁 Puente Real', 'Transbordos: [ _ ]'],
+    ayudante: ['🔵 Azul:  Plaza Norte ── Mercado', '🔴 Roja:  Mercado ── Puente Real', '⚫ Gris:  cerrada por obras ✖']
+  },
+  ecuacion: {
+    capitan: ['      8   ▲   3   =   [ ? ]'],
+    ayudante: ['▲ es la resta.', '■ es la suma.']
+  },
+  palabra: {
+    capitan: ['Letras en pantalla:', '   [O] [S] [A] [C] [A]', 'Escribe la palabra que diga el equipo.'],
+    ayudante: ['Mismas letras en tu pantalla.', 'Decid la palabra en voz alta al capitán.']
+  },
+  carrera: {
+    capitan: ['Corredores:  Ana · Luis · Marta · Pablo', 'Objetivo:    Marta', 'Puesto final: [ _ ]'],
+    ayudante: ['🏅 Pista: "Marta llegó en la posición 2".']
+  },
+  torres: {
+    capitan: ['Torre 1:  ▬ ▬▬ ▬▬▬   (▬ = disco)', 'Torre 2:  (vacía)', 'Torre 3:  (vacía)', 'Toca origen y después destino.'],
+    ayudante: ['Torre 1:  (vacía)', 'Torre 2:  (vacía)', 'Torre 3:  ▬▬▬ ▬▬ ▬  (de abajo a arriba)']
+  },
+  pinta: {
+    capitan: ['⬜ ⬜ ⬜', '⬜ ⬜ ⬜', '⬜ ⬜ ⬜', 'Toca cada casilla para cambiar su color.'],
+    ayudante: ['Fila 1:  🟦 🟥 ⬜', 'Fila 2:  ⬜ 🟩 🟨', 'Fila 3:  🟦 ⬜ ⬜']
+  },
+  mezcla: {
+    capitan: ['Color objetivo:  🟪', 'Tu mezcla:  🟥 0   🟦 0   🟨 0', 'Sube o baja cada color.'],
+    ayudante: ['Rojo: 2 partes', 'Azul: 1 parte', 'Amarillo: 0 partes']
+  },
+  deslizante: {
+    capitan: ['[ 1 ][ 2 ][ 3 ]', '[ 4 ][ _ ][ 6 ]', '[ 7 ][ 5 ][ 8 ]', 'Toca una ficha junto al hueco.'],
+    ayudante: ['Objetivo:', '[ 1 ][ 2 ][ 3 ]', '[ 4 ][ 5 ][ 6 ]', '[ 7 ][ 8 ][ _ ]']
+  },
+  fraude: {
+    capitan: ['Pieza en la cinta:  🟦 cuadrada con arandela', '[ ✅ ACEPTAR ]   [ ❌ RECHAZAR ]', '(no ves la norma: la dice el equipo)'],
+    ayudante: ['Norma 1: "Se RECHAZAN las piezas redondas".', 'Norma 2: llegará a mitad de cinta.']
+  },
+  reactor: {
+    capitan: ['⚠️ Fuga en Refrigeración', '⚠️ Sobrecalentamiento en Motor 1', 'Gira controles para resolverlas.'],
+    ayudante: ['Tus controles:', '🔧 Válvula 2 → posición actual: 1', '🔘 Interruptor 5 → posición actual: 2']
+  },
+  puntero: {
+    capitan: ['  🔴 ·  ·  ·', '  ·  ⬛ ·  ·', '  ·  ·  ·  💣', '  ·  ·  ·  🎯', 'Llévalo a la diana sin pisar 💣.'],
+    ayudante: ['⬅️ izquierda → Ana', '➡️ derecha → Luis', '⬆️ arriba → Marta', '⬇️ abajo → Pablo']
+  },
+  semaforo: {
+    capitan: ['        ↓ Norte  🟢', '  Oeste 🔴 ┼ 🔴 Este', '        ↑ Sur    🔴', 'Coches esperando: N 2 · E 1'],
+    ayudante: ['Tu semáforo: Norte', 'Verde = el coche cruza.', 'Rojo = espera.']
+  },
+  barco: {
+    capitan: ['      ⛵', '   ·    🪨    ·', '      ·       ·', '      ⚓ puerto'],
+    ayudante: ['🛶 Derecha  ↘', '🛶 Izquierda  ↙', '🛶 Atrás derecha  ↗', '🛶 Atrás izquierda  ↖']
+  },
+  cocina: {
+    capitan: ['Receta: Tomate → Arroz', 'Sartén 1 [ ]    Sartén 2 [ ]', 'Fuego 1: 🔥 ▓▓▓░░  (punto 4)', 'Fuego 2: 🔥 ▓▓░░░  (punto 2)'],
+    ayudante: ['🥫 Tu ingrediente: Tomate (sartén 1)', '🔥 Tu fuego: el 1']
+  },
+  grua: {
+    capitan: ['  🏗️ grúa             🏁 destino', '  ⬜ ⬜ 🏢 ⬜ 🏁', '  ⬜ 🏢 ⬜ ⬜ ⬜', '  📦 ⬜ ⬜ ⬜ ⬜', 'Cable: altura 2 (arriba)'],
+    ayudante: ['🕹️ Mover: izquierda · derecha · adelante · atrás', '🪢 Cable: subir · bajar', '🤏 Pinza: agarrar · soltar']
+  },
+  quien: {
+    capitan: ['Pantalla:  [ MONITOR ]', 'Botones: [ESPERA] [¿QUÉ?] [NO]', '         [OTRO] [¿CÓMO?] [LISTO]', 'Pulsa el botón que diga el manual.'],
+    ayudante: ['📖 MONITOR → botón en posición 6', '📖 VA → busca en tu parte del manual']
+  },
+  subasta: {
+    capitan: ['Categoría: Animales de granja', '✏️ [ vaca ]  [ oveja ]  [ gallina ]', '✅ Confirmar     ❌ Quitar'],
+    ayudante: ['Escribid vuestras respuestas.', 'Votad: 🐄 vaca · 🐑 oveja · 🐔 gallina']
+  },
+  precio: {
+    capitan: ['Producto: Jamón Serrano 100 g', 'Tu apuesta: [ 2,50 € ]'],
+    ayudante: ['🥓 Mirad el producto en el catálogo.', 'Apostad en silencio: solo el capitán lo escribe.']
+  },
+  palabras: {
+    capitan: ['Letras:  A · R · T · O · S · E · N · I · L · P', 'Tiempo: 45 s', 'Palabra del equipo: [ ________ ]'],
+    ayudante: ['Mismas letras en tu pantalla.', 'Escribid la palabra más larga que os salga.']
+  },
+  simon: {
+    capitan: ['Código: 263', 'Destello:  🔴', 'Tu respuesta:  [🔴] [🔵] [🟢] [🟡]'],
+    ayudante: ['Tabla del código 263:', '🔴 rojo → 🔵 azul', '🔵 azul → 🟡 amarillo', '🟢 verde → 🔴 rojo', '🟡 amarillo → 🟢 verde']
+  },
+  balanza: {
+    capitan: ['Mesa:  🍎 🧱 📦', 'Bandeja A: (vacía)', 'Bandeja B: (vacía)'],
+    ayudante: ['🍎 pesa 3', '🧱 pesa 5', '📦 pesa 8']
+  }
+};
+
+// Vista gráfica: celdas con el mismo aspecto que las pantallas reales del juego.
+interface VCelda { t: string; c: string; }
+interface VFila { txt?: string; celdas?: VCelda[]; }
+const vtxt = (s: string): VFila => ({ txt: s });
+const vfila = (...celdas: VCelda[]): VFila => ({ celdas });
+const vcel = (t: string, c: string): VCelda => ({ t, c });
+
+const V_PARED = 'bg-slate-900 text-slate-600';
+const V_PASO = 'bg-slate-200 text-slate-800';
+const V_ROBOT = 'bg-amber-400 text-slate-950 font-black';
+const V_META = 'bg-emerald-500 text-slate-950 font-black';
+const V_OCULTO = 'bg-slate-800 text-slate-500';
+const V_VACIO = 'bg-slate-800';
+const V_AMB = 'bg-amber-300 text-slate-950 font-black';
+const V_TILE = 'bg-cyan-600 text-white font-black';
+const V_HUECO = 'bg-slate-950';
+
+const VISTAS_GRAFICAS: Record<string, { capitan: VFila[]; ayudante: VFila[] }> = {
+  secuencia: {
+    capitan: [
+      vfila(vcel('⬡', 'bg-slate-700 text-white'), vcel('✦', 'bg-slate-700 text-white'), vcel('⬡', 'bg-slate-700 text-white')),
+      vtxt('Escribid el valor de cada símbolo:'),
+      vfila(vcel('?', 'border-2 border-cyan-500 bg-slate-950 text-cyan-300 font-black'), vcel('?', 'border-2 border-cyan-500 bg-slate-950 text-cyan-300 font-black'), vcel('?', 'border-2 border-cyan-500 bg-slate-950 text-cyan-300 font-black'))
+    ],
+    ayudante: [
+      vfila(vcel('⬡', 'bg-slate-700 text-white'), vcel('vale', 'bg-transparent text-slate-400'), vcel('4', 'bg-slate-950 text-cyan-300 font-black')),
+      vfila(vcel('✦', 'bg-slate-700 text-white'), vcel('vale', 'bg-transparent text-slate-400'), vcel('7', 'bg-slate-950 text-cyan-300 font-black'))
+    ]
+  },
+  cableado: {
+    capitan: [
+      vfila(vcel('1', 'bg-red-500 text-white'), vcel('2', 'bg-blue-500 text-white'), vcel('3', 'bg-green-500 text-white'), vcel('4', 'bg-blue-500 text-white'), vcel('5', 'bg-yellow-400 text-slate-950')),
+      vtxt('Regla: corta el cable AZUL que sea GRUESO')
+    ],
+    ayudante: [
+      vfila(vcel('2', 'bg-blue-500 text-white'), vcel('fino', 'bg-slate-800 text-slate-200')),
+      vfila(vcel('4', 'bg-blue-500 text-white'), vcel('grueso', 'bg-slate-800 text-slate-200')),
+      vfila(vcel('1', 'bg-red-500 text-white'), vcel('NO conectado', 'bg-rose-900 text-rose-200'))
+    ]
+  },
+  mapa: {
+    capitan: [
+      vfila(vcel('🤖', V_ROBOT), vcel('?', V_OCULTO), vcel('🏁', V_META)),
+      vfila(vcel('?', V_OCULTO), vcel('?', V_OCULTO), vcel('?', V_OCULTO)),
+      vfila(vcel('?', V_OCULTO), vcel('?', V_OCULTO), vcel('?', V_OCULTO)),
+      vtxt('Mueves el robot con las flechas. No veis los muros.')
+    ],
+    ayudante: [
+      vfila(vcel('🤖', V_ROBOT), vcel('', V_PARED), vcel('🏁', V_META)),
+      vfila(vcel('', V_PASO), vcel('', V_PASO), vcel('', V_PASO)),
+      vfila(vcel('', V_PASO), vcel('', V_PASO), vcel('', V_PASO)),
+      vtxt('Oscuro = muro · Claro = paso libre')
+    ]
+  },
+  codigo: {
+    capitan: [
+      vfila(vcel('', 'border-2 border-cyan-500 bg-slate-950'), vcel('', 'border-2 border-cyan-500 bg-slate-950'), vcel('', 'border-2 border-cyan-500 bg-slate-950')),
+      vtxt('Introducid las 3 cifras')
+    ],
+    ayudante: [
+      vfila(vcel('dígito 1', V_VACIO + ' text-slate-300'), vcel('4', 'bg-slate-950 text-cyan-300 font-black')),
+      vfila(vcel('dígito 3', V_VACIO + ' text-slate-300'), vcel('9', 'bg-slate-950 text-cyan-300 font-black')),
+      vfila(vcel('suma total', V_VACIO + ' text-slate-300'), vcel('15', 'bg-slate-950 text-cyan-300 font-black'))
+    ]
+  },
+  metro: {
+    capitan: [
+      vfila(vcel('🟢 Plaza Norte', 'bg-slate-800 text-white'), vcel('→', 'bg-transparent text-slate-400'), vcel('🏁 Puente Real', 'bg-slate-800 text-white')),
+      vtxt('¿Cuántos transbordos? Escribe el número.')
+    ],
+    ayudante: [
+      vfila(vcel('Línea azul', 'bg-blue-600 text-white'), vcel('Plaza Norte', 'bg-blue-600 text-white'), vcel('Mercado', 'bg-blue-600 text-white')),
+      vfila(vcel('Línea roja', 'bg-red-600 text-white'), vcel('Mercado', 'bg-red-600 text-white'), vcel('Puente Real', 'bg-red-600 text-white')),
+      vfila(vcel('Línea gris', 'bg-slate-700 text-slate-400'), vcel('cerrada por obras', 'bg-slate-700 text-slate-400'))
+    ]
+  },
+  ecuacion: {
+    capitan: [
+      vfila(vcel('8', 'bg-slate-800 text-white font-black'), vcel('▲', 'bg-slate-700 text-amber-300 font-black'), vcel('3', 'bg-slate-800 text-white font-black'), vcel('=', 'bg-transparent text-white'), vcel('?', 'bg-slate-950 border-2 border-cyan-500 text-cyan-300 font-black'))
+    ],
+    ayudante: [
+      vfila(vcel('▲', 'bg-slate-700 text-amber-300 font-black'), vcel('es la resta', 'bg-transparent text-slate-300')),
+      vfila(vcel('■', 'bg-slate-700 text-amber-300 font-black'), vcel('es la suma', 'bg-transparent text-slate-300'))
+    ]
+  },
+  palabra: {
+    capitan: [
+      vfila(vcel('O', V_AMB), vcel('S', V_AMB), vcel('A', V_AMB), vcel('C', V_AMB), vcel('A', V_AMB)),
+      vtxt('Decid la palabra en voz alta al capitán')
+    ],
+    ayudante: [
+      vfila(vcel('O', V_AMB), vcel('S', V_AMB), vcel('A', V_AMB), vcel('C', V_AMB), vcel('A', V_AMB)),
+      vtxt('Mismas letras en tu pantalla')
+    ]
+  },
+  carrera: {
+    capitan: [
+      vfila(vcel('Ana', 'bg-slate-800 text-white'), vcel('Luis', 'bg-slate-800 text-white'), vcel('Marta', V_AMB), vcel('Pablo', 'bg-slate-800 text-white')),
+      vtxt('Objetivo: Marta · Puesto final: [ _ ]')
+    ],
+    ayudante: [
+      vfila(vcel('🏅 Marta', 'bg-slate-950 text-amber-300 font-black'), vcel('posición 2', 'bg-slate-800 text-white'))
+    ]
+  },
+  torres: {
+    capitan: [
+      vfila(vcel('Torre 1', 'bg-slate-900 text-slate-300'), vcel('Torre 2', 'bg-slate-900 text-slate-300'), vcel('Torre 3', 'bg-slate-900 text-slate-300')),
+      vfila(vcel('▬ ▬▬ ▬▬▬', 'bg-slate-800 text-cyan-300 font-black'), vcel('vacía', V_HUECO + ' text-slate-600'), vcel('vacía', V_HUECO + ' text-slate-600')),
+      vtxt('Toca origen y después destino')
+    ],
+    ayudante: [
+      vfila(vcel('Torre 1', 'bg-slate-900 text-slate-300'), vcel('vacía', V_HUECO + ' text-slate-600')),
+      vfila(vcel('Torre 2', 'bg-slate-900 text-slate-300'), vcel('vacía', V_HUECO + ' text-slate-600')),
+      vfila(vcel('Torre 3', 'bg-slate-900 text-slate-300'), vcel('▬▬▬ ▬▬ ▬ (abajo → arriba)', 'bg-slate-800 text-cyan-300 font-black'))
+    ]
+  },
+  pinta: {
+    capitan: [
+      vfila(vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vtxt('Toca cada casilla para cambiar su color')
+    ],
+    ayudante: [
+      vfila(vcel('', 'bg-blue-500'), vcel('', 'bg-red-500'), vcel('', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', 'bg-green-500'), vcel('', 'bg-yellow-400')),
+      vfila(vcel('', 'bg-blue-500'), vcel('', V_VACIO), vcel('', V_VACIO))
+    ]
+  },
+  mezcla: {
+    capitan: [
+      vfila(vcel('objetivo', 'bg-purple-500 text-white font-bold')),
+      vfila(vcel('🔴 0', 'bg-red-600 text-white'), vcel('🔵 0', 'bg-blue-600 text-white'), vcel('🟡 0', 'bg-yellow-400 text-slate-950')),
+      vtxt('Sube o baja cada color hasta igualar el objetivo')
+    ],
+    ayudante: [
+      vfila(vcel('Rojo', 'bg-red-600 text-white'), vcel('2 partes', 'bg-slate-800 text-slate-200')),
+      vfila(vcel('Azul', 'bg-blue-600 text-white'), vcel('1 parte', 'bg-slate-800 text-slate-200')),
+      vfila(vcel('Amarillo', 'bg-yellow-400 text-slate-950'), vcel('0 partes', 'bg-slate-800 text-slate-200'))
+    ]
+  },
+  deslizante: {
+    capitan: [
+      vfila(vcel('1', V_TILE), vcel('2', V_TILE), vcel('3', V_TILE)),
+      vfila(vcel('4', V_TILE), vcel('', V_HUECO), vcel('6', V_TILE)),
+      vfila(vcel('7', V_TILE), vcel('5', V_TILE), vcel('8', V_TILE)),
+      vtxt('Toca una ficha junto al hueco')
+    ],
+    ayudante: [
+      vfila(vcel('1', V_TILE), vcel('2', V_TILE), vcel('3', V_TILE)),
+      vfila(vcel('4', V_TILE), vcel('5', V_TILE), vcel('6', V_TILE)),
+      vfila(vcel('7', V_TILE), vcel('8', V_TILE), vcel('', V_HUECO)),
+      vtxt('Objetivo: el hueco al final')
+    ]
+  },
+  fraude: {
+    capitan: [
+      vfila(vcel('cuadrada · azul · con arandela', 'bg-slate-800 text-white')),
+      vfila(vcel('✅ ACEPTAR', 'bg-emerald-600 text-white font-black'), vcel('❌ RECHAZAR', 'bg-rose-600 text-white font-black')),
+      vtxt('No veis la norma: la dice el equipo')
+    ],
+    ayudante: [
+      vfila(vcel('RECHAZAR si', 'bg-rose-900 text-rose-200 font-black'), vcel('redonda', 'bg-slate-300 text-slate-900 rounded-full')),
+      vfila(vcel('ACEPTAR si', 'bg-emerald-900 text-emerald-200 font-black'), vcel('cuadrada', 'bg-slate-300 text-slate-900'))
+    ]
+  },
+  reactor: {
+    capitan: [
+      vfila(vcel('⚠️ Fuga en Refrigeración', 'bg-rose-900 text-rose-200 font-bold')),
+      vfila(vcel('⚠️ Sobrecalentamiento en Motor 1', 'bg-rose-900 text-rose-200 font-bold')),
+      vtxt('Gira los controles hasta la posición pedida')
+    ],
+    ayudante: [
+      vfila(vcel('🔧 Válvula 2', 'bg-slate-800 text-white'), vcel('actual 1', 'bg-slate-950 text-slate-400'), vcel('→ 3', V_TILE)),
+      vfila(vcel('🔘 Interruptor 5', 'bg-slate-800 text-white'), vcel('actual 2', 'bg-slate-950 text-slate-400'), vcel('→ 1', V_TILE))
+    ]
+  },
+  puntero: {
+    capitan: [
+      vfila(vcel('🔴', 'bg-red-500 text-white'), vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', V_PARED), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO), vcel('💣', V_VACIO)),
+      vfila(vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO), vcel('🎯', V_META)),
+      vtxt('Llevad el cursor a la diana sin pisar minas')
+    ],
+    ayudante: [
+      vfila(vcel('⬅️ izquierda', 'bg-slate-800 text-white'), vcel('Ana', V_AMB)),
+      vfila(vcel('➡️ derecha', 'bg-slate-800 text-white'), vcel('Luis', V_AMB)),
+      vfila(vcel('⬆️ arriba', 'bg-slate-800 text-white'), vcel('Marta', V_AMB)),
+      vfila(vcel('⬇️ abajo', 'bg-slate-800 text-white'), vcel('Pablo', V_AMB))
+    ]
+  },
+  semaforo: {
+    capitan: [
+      vfila(vcel('', V_VACIO), vcel('N 🟢 2 coches', 'bg-green-600 text-white'), vcel('', V_VACIO)),
+      vfila(vcel('O 🔴 1', 'bg-red-600 text-white'), vcel('✚', 'bg-slate-700 text-white'), vcel('E 🔴 1', 'bg-red-600 text-white')),
+      vfila(vcel('', V_VACIO), vcel('S 🔴', 'bg-red-600 text-white'), vcel('', V_VACIO)),
+      vtxt('Un coche con verde cruza')
+    ],
+    ayudante: [
+      vfila(vcel('Tu semáforo: Norte', 'bg-slate-800 text-white'), vcel('🟢', 'bg-green-600')),
+      vfila(vcel('Tu semáforo: Sur', 'bg-slate-800 text-white'), vcel('🔴', 'bg-red-600'))
+    ]
+  },
+  barco: {
+    capitan: [
+      vfila(vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('⛵', 'bg-sky-600'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900')),
+      vfila(vcel('', 'bg-sky-900'), vcel('🪨', 'bg-slate-600'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900')),
+      vfila(vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900')),
+      vfila(vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('', 'bg-sky-900'), vcel('⚓', 'bg-emerald-700')),
+      vtxt('Remad hacia el puerto')
+    ],
+    ayudante: [
+      vfila(vcel('🛶 Derecha ↘', 'bg-sky-800 text-white'), vcel('🛶 Izquierda ↙', 'bg-sky-800 text-white')),
+      vfila(vcel('🛶 Atrás derecha ↗', 'bg-sky-900 text-white'), vcel('🛶 Atrás izquierda ↖', 'bg-sky-900 text-white'))
+    ]
+  },
+  cocina: {
+    capitan: [
+      vfila(vcel('Sartén 1', V_VACIO + ' text-white'), vcel('Sartén 2', V_VACIO + ' text-white')),
+      vfila(vcel('Fuego 1', 'bg-slate-900 text-slate-300'), vcel('1', V_VACIO), vcel('2', V_VACIO), vcel('3', V_VACIO), vcel('4', V_AMB), vcel('5', V_VACIO)),
+      vfila(vcel('Fuego 2', 'bg-slate-900 text-slate-300'), vcel('1', V_VACIO), vcel('2', V_AMB), vcel('3', V_VACIO)),
+      vtxt('Punto marcado en amarillo')
+    ],
+    ayudante: [
+      vfila(vcel('🥫 Tomate', V_VACIO + ' text-white'), vcel('sartén 1', 'bg-slate-950 text-cyan-300')),
+      vfila(vcel('🔥 Fuego 1', V_VACIO + ' text-white'), vcel('sube a 4', 'bg-slate-950 text-amber-300'))
+    ]
+  },
+  grua: {
+    capitan: [
+      vfila(vcel('🏗️', 'bg-slate-700'), vcel('', V_VACIO), vcel('🏢', 'bg-slate-600'), vcel('', V_VACIO), vcel('🏁', V_META)),
+      vfila(vcel('', V_VACIO), vcel('🏢', 'bg-slate-600'), vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vfila(vcel('📦', 'bg-amber-600'), vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO), vcel('', V_VACIO)),
+      vtxt('Cable arriba: altura 2')
+    ],
+    ayudante: [
+      vfila(vcel('🕹️ Mover', V_VACIO + ' text-white'), vcel('izq · der · adelante · atrás', 'bg-transparent text-slate-300 text-xs')),
+      vfila(vcel('🪢 Cable', V_VACIO + ' text-white'), vcel('subir · bajar', 'bg-transparent text-slate-300 text-xs')),
+      vfila(vcel('🤏 Pinza', V_VACIO + ' text-white'), vcel('agarrar · soltar', 'bg-transparent text-slate-300 text-xs'))
+    ]
+  },
+  quien: {
+    capitan: [
+      vfila(vcel('MONITOR', 'bg-slate-950 text-cyan-300 font-black')),
+      vfila(vcel('ESPERA', V_AMB), vcel('¿QUÉ?', V_AMB), vcel('NO', V_AMB)),
+      vfila(vcel('OTRO', V_AMB), vcel('¿CÓMO?', V_AMB), vcel('LISTO', V_AMB)),
+      vtxt('Pulsad el botón que indique el manual')
+    ],
+    ayudante: [
+      vfila(vcel('📖 MONITOR', V_VACIO + ' text-white'), vcel('→ botón 6', V_TILE)),
+      vfila(vcel('📖 VA', V_VACIO + ' text-white'), vcel('busca en tu parte', 'bg-slate-950 text-slate-300'))
+    ]
+  },
+  subasta: {
+    capitan: [
+      vtxt('Categoría: Animales de granja'),
+      vfila(vcel('vaca', V_VACIO + ' text-white'), vcel('oveja', V_VACIO + ' text-white'), vcel('gallina', V_VACIO + ' text-white')),
+      vfila(vcel('✅ Confirmar', 'bg-emerald-600 text-white font-black'), vcel('❌ Quitar', 'bg-rose-600 text-white font-black'))
+    ],
+    ayudante: [
+      vfila(vcel('🐄 vaca', V_VACIO + ' text-white'), vcel('🐑 oveja', V_VACIO + ' text-white'), vcel('🐔 gallina', V_VACIO + ' text-white')),
+      vtxt('Votad la mejor respuesta')
+    ]
+  },
+  precio: {
+    capitan: [
+      vfila(vcel('Jamón Serrano 100 g', 'bg-white text-slate-900 font-bold')),
+      vfila(vcel('2,50 €', 'bg-slate-950 border-2 border-cyan-500 text-cyan-300 font-black'))
+    ],
+    ayudante: [
+      vfila(vcel('🛒 Catálogo', V_VACIO + ' text-white')),
+      vtxt('Apostad en silencio. Solo el capitán escribe.')
+    ]
+  },
+  palabras: {
+    capitan: [
+      vfila(vcel('A', V_AMB), vcel('R', V_AMB), vcel('T', V_AMB), vcel('O', V_AMB), vcel('S', V_AMB), vcel('E', V_AMB), vcel('N', V_AMB), vcel('I', V_AMB), vcel('L', V_AMB), vcel('P', V_AMB)),
+      vtxt('Tiempo: 45 s')
+    ],
+    ayudante: [
+      vfila(vcel('A', V_AMB), vcel('R', V_AMB), vcel('T', V_AMB), vcel('O', V_AMB), vcel('S', V_AMB), vcel('E', V_AMB), vcel('N', V_AMB), vcel('I', V_AMB), vcel('L', V_AMB), vcel('P', V_AMB)),
+      vtxt('Escribid la palabra más larga que os salga')
+    ]
+  },
+  simon: {
+    capitan: [
+      vfila(vcel('SIMÓN DICE', 'bg-slate-950 text-cyan-300 font-black tracking-widest')),
+      vfila(vcel('263 🔴', 'bg-red-500 text-white font-black'), vcel('→ 🔵', 'bg-slate-800 text-white'), vcel('581 🔵', 'bg-blue-500 text-white font-black')),
+      vtxt('Sale uno nuevo: repites las respuestas en orden y respondes al último.'),
+      vfila(vcel('🔴', 'bg-red-500'), vcel('🔵', 'bg-blue-500'), vcel('🟢', 'bg-green-500'), vcel('🟡', 'bg-yellow-400')),
+      vtxt('Si fallas, empiezas otra vez desde el principio.')
+    ],
+    ayudante: [
+      vfila(vcel('263', 'bg-slate-950 text-cyan-300'), vcel('🔴 → 🔵', V_VACIO + ' text-white')),
+      vfila(vcel('263', 'bg-slate-950 text-cyan-300'), vcel('🔵 → 🟡', V_VACIO + ' text-white')),
+      vfila(vcel('263', 'bg-slate-950 text-cyan-300'), vcel('🟢 → 🔴', V_VACIO + ' text-white')),
+      vfila(vcel('263', 'bg-slate-950 text-cyan-300'), vcel('🟡 → 🟢', V_VACIO + ' text-white'))
+    ]
+  },
+  balanza: {
+    capitan: [
+      vfila(vcel('🍎', V_VACIO), vcel('🧱', V_VACIO), vcel('📦', V_VACIO)),
+      vfila(vcel('Bandeja A', 'bg-slate-900 text-slate-400 border border-slate-700'), vcel('Bandeja B', 'bg-slate-900 text-slate-400 border border-slate-700')),
+      vtxt('Repartid los objetos para que pesen igual')
+    ],
+    ayudante: [
+      vfila(vcel('🍎 pesa 3', V_VACIO + ' text-white')),
+      vfila(vcel('🧱 pesa 5', V_VACIO + ' text-white')),
+      vfila(vcel('📦 pesa 8', V_VACIO + ' text-white'))
+    ]
+  }
 };
 
 @Component({
@@ -85,6 +503,9 @@ const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
 
         <div *ngIf="isAdmin" class="flex items-center justify-between gap-2">
           <label class="flex items-center gap-2 text-sm text-white"><input type="checkbox" [(ngModel)]="mostrarMetaBorrador" class="accent-cyan-500" />🗺️ En el mapa, los ayudantes ven la S y la G</label>
+        </div>
+        <div *ngIf="isAdmin" class="flex items-center gap-2 text-sm text-white">
+          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="penalizacionSimonBorrador" class="accent-cyan-500" />🔴 Simón dice: restar 5 segundos por error</label>
         </div>
         <div *ngIf="isAdmin" class="space-y-2">
           <div class="text-sm text-white">🔤 La Palabra Más Larga: configuración</div>
@@ -153,6 +574,26 @@ const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
         </div>
         <div class="text-sm text-slate-200">{{ instruccionActual.resumen }}</div>
         <div class="text-xs text-slate-300 bg-slate-800 rounded-lg p-3">{{ instruccionActual.ejemplo }}</div>
+        <div class="grid grid-cols-1 gap-2">
+          <div class="bg-slate-950 border border-amber-500/40 rounded-lg p-3 space-y-2">
+            <div class="text-[10px] uppercase tracking-wider text-amber-300">👑 Lo que ve el capitán</div>
+            <ng-container *ngFor="let f of instruccionActual.capitan">
+              <div *ngIf="f.celdas; else txtCap" class="flex flex-wrap justify-center gap-1">
+                <div *ngFor="let c of f.celdas" class="min-w-[2.25rem] px-1 h-9 rounded-md flex items-center justify-center text-xs" [ngClass]="c.c">{{ c.t }}</div>
+              </div>
+              <ng-template #txtCap><div class="text-xs text-slate-300 text-center">{{ f.txt }}</div></ng-template>
+            </ng-container>
+          </div>
+          <div class="bg-slate-950 border border-cyan-500/40 rounded-lg p-3 space-y-2">
+            <div class="text-[10px] uppercase tracking-wider text-cyan-300">👥 Lo que ve el equipo</div>
+            <ng-container *ngFor="let f of instruccionActual.ayudante">
+              <div *ngIf="f.celdas; else txtAyu" class="flex flex-wrap justify-center gap-1">
+                <div *ngFor="let c of f.celdas" class="min-w-[2.25rem] px-1 h-9 rounded-md flex items-center justify-center text-xs" [ngClass]="c.c">{{ c.t }}</div>
+              </div>
+              <ng-template #txtAyu><div class="text-xs text-slate-300 text-center">{{ f.txt }}</div></ng-template>
+            </ng-container>
+          </div>
+        </div>
         <div class="text-xs text-slate-400 text-center">⏱️ {{ est.tiempoTurnoSeg }} segundos. El reloj empieza cuando el capitán pulse Empezar.</div>
         <div *ngIf="puedeEmpezar()" class="text-center">
           <button (click)="empezarTurno()"
@@ -1038,6 +1479,8 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   segundosBorrador = SEG_TURNO_DEFAULT;
   /** Si los ayudantes del mapa ven la S y la G (lo decide el admin al empezar). */
   mostrarMetaBorrador = true;
+  /** Si Simón dice resta 5 segundos por error (por defecto no). Lo configura el admin. */
+  penalizacionSimonBorrador = false;
   /** Configuración de La Palabra Más Larga dentro de los minijuegos (la elige el admin). */
   rondasPalabrasBorrador = 3;
   numLetrasPalabrasBorrador = 10;
@@ -1411,6 +1854,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
       this.juegosMarcados = Object.fromEntries(TIPOS_MINIJUEGO.map(t => [t, elegidos.includes(t)]));
       if (E.tiempoTurnoSeg) this.segundosBorrador = E.tiempoTurnoSeg;
       this.mostrarMetaBorrador = !!E.mostrarMetaAyudantes;
+      if (E.penalizacionSimonMs != null) this.penalizacionSimonBorrador = E.penalizacionSimonMs > 0;
       if (E.palabrasCfg) {
         this.rondasPalabrasBorrador = E.palabrasCfg.rondas;
         this.tiempoPalabrasBorrador = E.palabrasCfg.tiempoSeg;
@@ -2889,8 +3333,16 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   }
 
   /** Resumen y ejemplo del minijuego del turno actual. */
-  get instruccionActual(): { resumen: string; ejemplo: string } {
-    return INSTRUCCIONES[this.est?.turno?.tipo || ''] || { resumen: '', ejemplo: '' };
+  get instruccionActual(): { resumen: string; ejemplo: string; capitan: VFila[]; ayudante: VFila[] } {
+    const t = this.est?.turno?.tipo || '';
+    const base = INSTRUCCIONES[t] || { resumen: '', ejemplo: '' };
+    const g = VISTAS_GRAFICAS[t];
+    const txt = VISTAS_TEXTO[t];
+    return {
+      ...base,
+      capitan: g?.capitan ?? (txt?.capitan ?? []).map(l => ({ txt: l })),
+      ayudante: g?.ayudante ?? (txt?.ayudante ?? []).map(l => ({ txt: l }))
+    };
   }
 
   /** Empezar lo pulsa el capitán del equipo en turno; el admin también, como respaldo. */
@@ -2934,7 +3386,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoPal = elegidos.includes('palabra') ? await this.cargarPalabrasJuego() : [];
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio });
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0);
     if (!ok) this.error = 'No se pudo iniciar la partida. Revisa los capitanes.';
   }
 
