@@ -688,25 +688,64 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
-              <div class="text-xs text-slate-400 text-center">Categoría: <span class="text-white font-bold">{{ dibPanel?.categoria }}</span></div>
+              <div *ngIf="!dibValidando" class="text-center text-base font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
               <div *ngIf="esCapitan && !dibValidando" class="text-center text-white font-black">Dibuja: "{{ dibPanel?.texto }}"</div>
-              <svg viewBox="0 0 400 300" class="w-full h-auto bg-white rounded-xl touch-none" [class.cursor-crosshair]="esCapitan && !dibValidando" (pointerdown)="dibInicio($event)" (pointermove)="dibMover($event)" (pointerup)="dibFin()" (pointercancel)="dibFin()">
-                <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+              <svg *ngIf="!dibValidando" viewBox="0 0 400 500" class="w-full h-auto bg-white rounded-xl touch-none" [class.cursor-crosshair]="esCapitan && !dibValidando" (pointerdown)="dibInicio($event)" (pointermove)="dibMover($event)" (pointerup)="dibFin()" (pointercancel)="dibFin()">
+                <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr.p" [attr.stroke]="tr.c" [attr.stroke-width]="tr.g" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" [attr.stroke]="dibColor" [attr.stroke-width]="dibGrosor" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
+              <button *ngIf="esCapitan && !dibValidando" (click)="dibAbrirAmpliado()" class="w-full bg-slate-700 text-white font-black py-2 rounded-lg text-xs">⤢ Ampliar lienzo</button>
+              <div *ngIf="dibAmpliado && !dibValidando" class="fixed inset-0 z-[70] bg-slate-900 flex flex-col p-3 gap-3 overflow-auto">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-sm font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
+                  <button (click)="dibCerrarAmpliado()" class="bg-emerald-500 text-slate-950 font-black px-3 py-2 rounded-lg text-xs">✕ Cerrar</button>
+                </div>
+                <div class="text-sm text-white text-center">Dibuja: "{{ dibPanel?.texto }}"</div>
+                <div class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 w-14">Color</span>
+                    <button *ngFor="let c of dibPaleta" (click)="dibElegirColor(c)" [style.background]="c" [class.ring-4]="dibColor === c" class="w-8 h-8 rounded-full border-2 border-white ring-cyan-400"></button>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 w-14">Grosor</span>
+                    <button *ngFor="let g of dibGrosores" (click)="dibElegirGrosor(g)" [class.ring-4]="dibGrosor === g" class="w-9 h-9 rounded-full bg-slate-700 border-2 border-white ring-cyan-400 flex items-center justify-center">
+                      <span class="rounded-full bg-white" [style.width.px]="g" [style.height.px]="g"></span>
+                    </button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button (click)="dibLimpiar()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">🧹 Borrar</button>
+                  <button (click)="dibDeshacer()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">↶ Deshacer</button>
+                  <button *ngIf="!dibValidando" (click)="dibAcierto()" class="bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
+                </div>
+                <svg viewBox="0 0 400 500" class="w-full h-auto bg-white rounded-xl touch-none" [class.cursor-crosshair]="esCapitan" (pointerdown)="dibInicio($event)" (pointermove)="dibMover($event)" (pointerup)="dibFin()" (pointercancel)="dibFin()">
+                  <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr.p" [attr.stroke]="tr.c" [attr.stroke-width]="tr.g" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" [attr.stroke]="dibColor" [attr.stroke-width]="dibGrosor" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div *ngIf="esCapitan && !dibValidando" class="flex flex-wrap items-center justify-center gap-2">
+                <button *ngFor="let g of dibGrosores" (click)="dibElegirGrosor(g)" [class.ring-4]="dibGrosor === g" class="w-9 h-9 rounded-full bg-slate-700 border-2 border-white ring-cyan-400 flex items-center justify-center">
+                  <span class="rounded-full bg-white" [style.width.px]="g" [style.height.px]="g"></span>
+                </button>
+              </div>
               <div *ngIf="esCapitan && !dibValidando" class="grid grid-cols-2 gap-2">
                 <button (click)="dibLimpiar()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">🧹 Borrar dibujo</button>
                 <button (click)="dibAcierto()" class="bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
               </div>
+              <div *ngIf="isAdmin && !dibValidando" class="flex gap-2">
+                <button (click)="dibTerminarTiempoAdmin()" class="flex-1 bg-rose-600 text-white font-black py-2 rounded-lg text-xs">⏹ Terminar turno (admin)</button>
+              </div>
               <div *ngIf="dibValidando" class="bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-2">
                 <div class="text-xs text-slate-300 text-center">{{ dibPuedeValidar ? 'Valida: marca solo los aciertos que el equipo hizo de verdad.' : 'El capitán del otro equipo está validando los aciertos.' }}</div>
+                <div class="text-xs text-center font-black text-emerald-300">Se sumarán {{ dibPuntosAValidar }} acierto(s) = {{ dibPuntosAValidar }} punto(s)</div>
+                <div class="text-[10px] text-slate-500 text-center">[diagnóstico dibujo] validado: {{ dibValidado ? 'sí' : 'no' }} · frases: {{ dibReclamadas.length }}</div>
                 <label *ngFor="let r of dibReclamadas; let i = index" class="flex items-center gap-2 text-sm text-white">
-                  <input type="checkbox" [disabled]="!dibPuedeValidar" [checked]="dibDecisiones[i] !== false" (change)="dibDecisiones[i] = $any($event.target).checked" />
-                  {{ r }}
+                  <input type="checkbox" [disabled]="!dibPuedeValidar" [checked]="r.valida ?? r.acertada" (change)="dibMarcar(i, $any($event.target).checked)" />
+                  {{ r.texto }} <span class="text-xs text-amber-300">({{ r.categoria }})</span> <span class="text-xs" [class.text-emerald-400]="r.acertada" [class.text-slate-500]="!r.acertada">{{ r.acertada ? 'adivinada' : 'no adivinada' }}</span>
                 </label>
-                <button *ngIf="dibPuedeValidar" (click)="dibConfirmarValidacion()" class="w-full bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Confirmar validación</button>
+                <button *ngIf="dibPuedeValidar" [disabled]="!dibConfirmarListo" (click)="dibConfirmarValidacion()" class="w-full bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ dibConfirmarListo ? 'Confirmar validación' : 'Espera un momento para validar…' }}</button>
               </div>
-              <div class="text-xs text-slate-300 text-center">Cada Siguiente cuenta como acierto. El rival desmarca los que no sean válidos. Cada válido suma 2 puntos.</div>
+              <div class="text-xs text-slate-300 text-center">Cada Siguiente cuenta como acierto. El rival desmarca los que no sean válidos. Cada válido suma 1 punto.</div>
             </div>
 
             <div *ngSwitchCase="'linea'" class="space-y-3">
@@ -1313,7 +1352,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
         <!-- Equipo activo: el capitán responde, los ayudantes ven su pista -->
         <ng-container *ngIf="enEquipoActivo">
-          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'linea' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
             <div class="text-xs text-emerald-300 font-bold">Eres el capitán: escribe la respuesta cuando tu equipo te la dé.</div>
             <input [(ngModel)]="respuesta" (keyup.enter)="enviar()" [placeholder]="placeholderRespuesta(t.tipo)"
                    class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
@@ -1978,7 +2017,18 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     return !!t.validando || ((t.reclamadas || []).length > 0 && this.ahora >= t.finMs);
   }
 
-  get dibReclamadas(): string[] {
+  get dibValidado(): boolean {
+    const t: any = this.est?.turno;
+    return !!(t && t.validado);
+  }
+
+  /** Evita confirmar la validación justo al aparecer (un toque al soltar podría caer sobre el botón). */
+  get dibConfirmarListo(): boolean {
+    const t: any = this.est?.turno;
+    return !!t && this.ahora >= t.finMs + 1500;
+  }
+
+  get dibReclamadas(): any[] {
     const t: any = this.est?.turno;
     return t && t.tipo === 'dibujo' ? (t.reclamadas || []) : [];
   }
@@ -1991,8 +2041,8 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     return (!!rival && caps[rival] === this.currentName) || !!this.isAdmin;
   }
 
-  get dibTrazos(): string[] {
-    return ((this.dibPanel?.trazos || []) as number[][][]).map(tr => tr.map(p => p.join(',')).join(' '));
+  get dibTrazos(): { p: string; c: string; g: number }[] {
+    return ((this.dibPanel?.trazos || []) as { c: string; g?: number; p: number[][] }[]).map(tr => ({ p: tr.p.map(q => q.join(',')).join(' '), c: tr.c, g: tr.g || 4 }));
   }
 
   get dibActualStr(): string {
@@ -2002,7 +2052,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   private dibXY(ev: PointerEvent): number[] {
     const svg = ev.currentTarget as unknown as SVGSVGElement;
     const r = svg.getBoundingClientRect();
-    return [Math.round((ev.clientX - r.left) / r.width * 400), Math.round((ev.clientY - r.top) / r.height * 300)];
+    return [Math.round((ev.clientX - r.left) / r.width * 400), Math.round((ev.clientY - r.top) / r.height * 500)];
   }
 
   dibInicio(ev: PointerEvent): void {
@@ -2023,8 +2073,43 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const trazo = this.dibActual;
     this.dibActual = [];
     if (trazo.length >= 2 && this.sala && this.currentName) {
-      await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, trazo);
+      await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, { c: this.dibColor, g: this.dibGrosor, p: trazo });
     }
+  }
+
+  // Color activo y vista ampliada del lienzo
+  dibPaleta = ['#111827', '#dc2626', '#2563eb', '#16a34a', '#eab308', '#ffffff'];
+  dibGrosores = [2, 4, 8, 14];
+  dibGrosor = 4;
+  dibColor = '#111827';
+  dibAmpliado = false;
+
+  dibElegirGrosor(g: number): void {
+    this.dibGrosor = g;
+  }
+
+  dibElegirColor(c: string): void {
+    this.dibColor = c;
+  }
+
+  dibAbrirAmpliado(): void {
+    this.dibAmpliado = true;
+  }
+
+  dibCerrarAmpliado(): void {
+    this.dibAmpliado = false;
+  }
+
+  async dibDeshacer(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    await this.salaService.deshacerTrazoDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async dibTerminarTiempoAdmin(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    const ok = await this.salaService.terminarTiempoDibujoAdmin(this.sala.codigo, this.currentName);
+    if (!ok) this.error = 'No se ha podido terminar el turno.';
   }
 
   async dibLimpiar(): Promise<void> {
@@ -2049,11 +2134,19 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     await this.salaService.terminarDibujo(this.sala.codigo, this.currentName);
   }
 
+  get dibPuntosAValidar(): number {
+    return this.dibReclamadas.filter((r: any) => (r.valida ?? r.acertada)).length;
+  }
+
+  async dibMarcar(idx: number, valor: boolean): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    await this.salaService.marcarValidacionDibujo(this.sala.codigo, this.currentName, idx, valor);
+  }
+
   async dibConfirmarValidacion(): Promise<void> {
     if (!this.sala || !this.currentName) return;
-    const decisiones = this.dibReclamadas.map((_, i) => this.dibDecisiones[i] !== false);
     this.dibDecisiones = [];
-    await this.salaService.validarDibujo(this.sala.codigo, this.currentName, decisiones);
+    await this.salaService.validarDibujo(this.sala.codigo, this.currentName);
   }
 
   async cargarBancoDibujo(): Promise<any[]> {

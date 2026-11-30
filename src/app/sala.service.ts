@@ -2042,6 +2042,9 @@ export class SalaService {
   }
 
   private abrirTurnoMinijuego(sala: Sala, est: EstadoMinijuegos, equipoId: string): void {
+    // Dibújalo: no se crea el turno del siguiente equipo mientras la validación no esté confirmada
+    const anterior: any = est.turno;
+    if (anterior && anterior.tipo === 'dibujo' && anterior.validando && !anterior.validado) return;
     const tipo: TipoMinijuego = est.tiposRonda[est.ronda - 1];
     if (tipo === 'palabras') { this.crearTurnoPalabras(sala, est); return; }
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
@@ -2080,7 +2083,7 @@ export class SalaService {
   private cerrarTurnoMinijuego(sala: Sala, est: EstadoMinijuegos): void {
     const t = est.turno!;
     // Dibújalo: no se cierra el turno hasta que el capitán rival valide los aciertos pendientes
-    if ((t as any).tipo === 'dibujo' && ((t as any).reclamadas || []).length && !(t as any).validado) return;
+    if ((t as any).tipo === 'dibujo' && !(t as any).validado) return;
     // El turno de palabras se cierra con su propio flujo (cerrarMinijuegoPalabras)
     if ((t as any).tipo === 'palabras' || (t as any).tipo === 'subasta' || (t as any).tipo === 'precio') return;
     est.resultados.push({ ronda: t.ronda, equipoId: t.equipoId, tipo: t.tipo, aciertos: t.aciertos, errores: t.errores });
@@ -2226,14 +2229,66 @@ export class SalaService {
   }
 
   /** Dibújalo: el capitán añade un trazo del dibujo (se ve en todas las pantallas). */
-  async anadirTrazoDibujo(codigo: string, usuario: string, trazo: number[][]): Promise<boolean> {
+  async anadirTrazoDibujo(codigo: string, usuario: string, trazo: { c: string; g?: number; p: number[][] }): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
       if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
       if (est.capitanes[t.equipoId] !== usuario) return false;
-      if (!Array.isArray(trazo) || trazo.length < 2 || trazo.length > 300) return false;
+      if (!trazo || typeof trazo.c !== 'string' || !Array.isArray(trazo.p) || trazo.p.length < 2 || trazo.p.length > 300) return false;
       t.panel.trazos = [...(t.panel.trazos || []), trazo].slice(-400);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Dibújalo: el capitán rival (o el admin) marca o desmarca una frase. Se guarda en la partida para que todos lo vean. */
+  async marcarValidacionDibujo(codigo: string, usuario: string, idx: number, valor: boolean): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t: any = est.turno;
+      if (est.fase !== 'jugando' || !t || t.tipo !== 'dibujo' || !t.validando || t.validado) return false;
+      const rival = Object.keys(est.capitanes).find(e => e !== t.equipoId);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!(rival && est.capitanes[rival] === usuario) && !esAdmin) return false;
+      const lista: any[] = t.reclamadas || [];
+      if (idx < 0 || idx >= lista.length) return false;
+      lista[idx] = { ...lista[idx], valida: !!valor };
+      t.reclamadas = [...lista];
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Dibújalo: pasa a validación. Se listan todas las frases del turno: las acertadas (marcadas) y la que estaba en pantalla (sin marcar). */
+  private iniciarValidacionDibujo(t: any): void {
+    t.reclamadas = [...(t.reclamadas || []), { categoria: String(t.panel?.categoria || ''), texto: String(t.solucion || ''), acertada: false }];
+    t.validando = true;
+  }
+
+  /** Dibújalo: el admin termina el tiempo del turno. Si hay aciertos pendientes, pasan a validación; si no, el turno se cierra. */
+  async terminarTiempoDibujoAdmin(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t: any = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin) return false;
+      t.finMs = Math.min(t.finMs, Date.now());
+      this.iniciarValidacionDibujo(t);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Dibújalo: el capitán deshace el último trazo. */
+  async deshacerTrazoDibujo(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t: any = est.turno;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      if (est.capitanes[t.equipoId] !== usuario) return false;
+      t.panel.trazos = (t.panel.trazos || []).slice(0, -1);
       sala.updatedAt = Date.now();
       return true;
     });
@@ -2274,7 +2329,7 @@ export class SalaService {
       if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
       if (est.capitanes[t.equipoId] !== usuario) return false;
       if (Date.now() >= t.finMs) return false;
-      t.reclamadas = [...(t.reclamadas || []), String(t.solucion)];
+      t.reclamadas = [...(t.reclamadas || []), { categoria: String(t.panel?.categoria || ''), texto: String(t.solucion), acertada: true }];
       this.siguientePuzleMinijuego(sala, est);
       sala.updatedAt = Date.now();
       return true;
@@ -2289,30 +2344,24 @@ export class SalaService {
       if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (est.capitanes[t.equipoId] !== usuario && !esAdmin) return false;
-      if (!(t.reclamadas || []).length) {
-        this.cerrarTurnoMinijuego(sala, est);
-      } else {
-        t.validando = true;
-      }
+      this.iniciarValidacionDibujo(t);
       sala.updatedAt = Date.now();
       return true;
     });
   }
 
   /** Dibújalo: el capitán rival (o el admin) marca qué aciertos son válidos. +2 por válido. Luego pasa el turno. */
-  async validarDibujo(codigo: string, usuario: string, decisiones: boolean[]): Promise<boolean> {
+  async validarDibujo(codigo: string, usuario: string): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || t.tipo !== 'dibujo' || !(t.validando || Date.now() >= t.finMs)) return false;
+      if (est.fase !== 'jugando' || !t || t.tipo !== 'dibujo' || !(t.validando || Date.now() >= t.finMs) || Date.now() < t.finMs + 1500 || t.validado) return false;
       const rival = Object.keys(est.capitanes).find(e => e !== t.equipoId);
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (!(rival && est.capitanes[rival] === usuario) && !esAdmin) return false;
-      const reclamadas: string[] = t.reclamadas || [];
-      if (!Array.isArray(decisiones) || decisiones.length !== reclamadas.length) return false;
-      const validas = decisiones.filter(Boolean).length;
-      t.aciertos += validas * 2;
-      t.errores += reclamadas.length - validas;
+      const reclamadas: any[] = t.reclamadas || [];
+      const validas = reclamadas.filter(r => (r.valida ?? r.acertada)).length;
+      t.aciertos += validas;
       t.validado = true;
       this.cerrarTurnoMinijuego(sala, est);
       sala.updatedAt = Date.now();
@@ -3798,7 +3847,7 @@ export class SalaService {
       // Dibújalo: al acabar el tiempo, los aciertos pendientes se validan antes de cerrar el turno
       if (t.tipo === 'dibujo') {
         if (t.validando) return false;
-        if ((t.reclamadas || []).length) { t.validando = true; sala.updatedAt = Date.now(); return true; }
+        this.iniciarValidacionDibujo(t); sala.updatedAt = Date.now(); return true;
       }
       this.cerrarTurnoMinijuego(sala, est);
       sala.updatedAt = Date.now();
