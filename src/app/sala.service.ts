@@ -3323,8 +3323,7 @@ export class SalaService {
     const top = Math.max(0, ...Object.values(puntos).map(Number));
     const ganadores = Object.keys(puntos).filter(n => top > 0 && puntos[n] === top);
     const equipos = [...new Set(ganadores.map(n => sala.jugadores.find(j => j.nombre === n)?.equipoId).filter((e): e is string => !!e))];
-    const k = equipos.length;
-    if (k > 0) equipos.forEach(e => { est.puntos[e] = (est.puntos[e] || 0) + 1 / k; });
+    if (equipos.length > 0) equipos.forEach(e => { est.puntos[e] = (est.puntos[e] || 0) + 1; });
     est.equiposOrden.forEach(e => est.resultados.push({ ronda: est.ronda, equipoId: e, tipo: 'precio' as any, aciertos: 0, errores: 0 }));
     est.turno = null;
     if (est.ronda >= est.totalRondas) {
