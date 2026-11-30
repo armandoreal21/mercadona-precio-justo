@@ -21,7 +21,7 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
         <p class="text-lg">Sala no encontrada o cargando...</p>
       </div>
 
-      <div *ngIf="sala" class="w-full max-w-4xl mx-auto p-6 bg-slate-800 rounded-3xl shadow-2xl border-4 border-purple-600">
+      <div *ngIf="sala" class="w-full max-w-4xl mx-auto p-6 bg-slate-800 rounded-3xl shadow-2xl border-4 border-purple-600 transition-all duration-300" [class.ring-4]="alertaSalida" [class.ring-amber-400]="alertaSalida">
         <!-- Top bar: Room info -->
         <div class="flex flex-col sm:flex-row items-center justify-between mb-4 border-b border-slate-700 pb-4 gap-3">
           <div>
@@ -134,7 +134,11 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
             </div>
 
             <!-- Admin: reinicio de contadores de salidas (debajo de los equipos) -->
-            <div *ngIf="isCurrentAdmin()" class="mt-3 flex justify-end">
+            <div *ngIf="isCurrentAdmin()" class="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                <input type="checkbox" class="accent-amber-400" [checked]="notificarSalidasActivo()" (change)="cambiarNotificarSalidas($event)" />
+                Notificar salidas
+              </label>
               <button (click)="reiniciarSalidas()" title="Pone a 0 los contadores de salidas de todos"
                       class="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300">
                 ↺ Reiniciar contadores de salidas
@@ -221,6 +225,14 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
           </div>
         </div>
 
+        <!-- Avisos de salida: visibles para todos -->
+        <div class="fixed top-4 right-4 z-[60] space-y-2 pointer-events-none">
+          <div *ngFor="let a of avisosSalida"
+               class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-400/70 shadow-xl text-sm font-semibold text-amber-200">
+            {{ a.texto }}
+          </div>
+        </div>
+
         <!-- Clasificación modal -->
         <div *ngIf="showClasificacion" class="fixed inset-0 z-40 flex items-center justify-center p-4">
           <div class="absolute inset-0 bg-black/50" (click)="cerrarClasificacion()"></div>
@@ -293,6 +305,11 @@ export class SalaShellComponent implements OnInit, OnDestroy {
   participantesAbiertos = false;
 
   showClasificacion = false;
+  avisosSalida: { id: number; texto: string }[] = [];
+  alertaSalida = false;
+  private salidasPrevias: Record<string, { pestana: number; ventana: number }> | null = null;
+  private avisoId = 0;
+  private avisoTimer: any = null;
   clasificacionList: { nombre: string; puntos: number; miembros?: string[] }[] = [];
   showFinalChoiceModal = false;
 
@@ -321,9 +338,12 @@ export class SalaShellComponent implements OnInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('mpj_state_updated', this.onRemoteUpdate as EventListener);
     }
+    // Revisión periódica: no depende solo del evento, así el aviso sale siempre que cambie un contador
+    this.avisoTimer = setInterval(() => this.refreshSala(), 1000);
   }
 
   ngOnDestroy(): void {
+    if (this.avisoTimer) clearInterval(this.avisoTimer);
     if (typeof window !== 'undefined') {
       window.removeEventListener('mpj_state_updated', this.onRemoteUpdate as EventListener);
     }
@@ -334,6 +354,31 @@ export class SalaShellComponent implements OnInit, OnDestroy {
   refreshSala(): void {
     this.sala = this.salaService.obtenerSalaPorCodigo(this.codigo);
     this.currentName = this.readCurrentName();
+    this.detectarSalidas(this.sala);
+  }
+
+  /** Compara los contadores de salidas con la vista anterior y avisa a todos cuando alguien sale. */
+  private detectarSalidas(sala: any): void {
+    const actual: Record<string, { pestana: number; ventana: number }> = sala?.estadoMinijuegos?.salidas || {};
+    if (this.salidasPrevias === null) {
+      this.salidasPrevias = JSON.parse(JSON.stringify(actual));
+      return;
+    }
+    const nuevos: string[] = [];
+    for (const [nombre, s] of Object.entries(actual)) {
+      const p = this.salidasPrevias[nombre] || { pestana: 0, ventana: 0 };
+      if (s.pestana > p.pestana) nuevos.push(`📑 ${nombre} ha salido de la pestaña`);
+      if (s.ventana > p.ventana) nuevos.push(`🪟 ${nombre} ha cambiado de ventana`);
+    }
+    this.salidasPrevias = JSON.parse(JSON.stringify(actual));
+    if (!nuevos.length || sala?.estadoMinijuegos?.notificarSalidas === false) return;
+    for (const texto of nuevos) {
+      const id = ++this.avisoId;
+      this.avisosSalida = [...this.avisosSalida, { id, texto }].slice(-4);
+      setTimeout(() => this.avisosSalida = this.avisosSalida.filter(a => a.id !== id), 4500);
+    }
+    this.alertaSalida = true;
+    setTimeout(() => this.alertaSalida = false, 1600);
   }
 
   readCurrentName(): string | null {
@@ -356,6 +401,19 @@ export class SalaShellComponent implements OnInit, OnDestroy {
     } catch (e) {
       return false;
     }
+  }
+
+  /** Admin: activa o desactiva los avisos de salida para todos los jugadores. */
+  async cambiarNotificarSalidas(event: Event): Promise<void> {
+    if (!this.isCurrentAdmin() || !this.currentName) return;
+    const activo = (event.target as HTMLInputElement).checked;
+    await this.salaService.setNotificarSalidas(this.codigo, this.currentName, activo);
+    this.refreshSala();
+  }
+
+  /** Si los avisos de salida están activos (por defecto, sí). */
+  notificarSalidasActivo(): boolean {
+    return (this.sala as any)?.estadoMinijuegos?.notificarSalidas !== false;
   }
 
   /** Admin: pone a cero los contadores de salidas de todos los jugadores. */

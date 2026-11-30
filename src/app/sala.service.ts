@@ -2193,6 +2193,18 @@ export class SalaService {
     });
   }
 
+  /** Admin: activa o desactiva los avisos de salida para todos. */
+  async setNotificarSalidas(codigo: string, usuario: string, activo: boolean): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin) return false;
+      const est = this.asegurarEstadoMinijuegos(sala);
+      (est as any).notificarSalidas = activo;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
   /** Pone a cero los contadores de salidas de todos los jugadores. Solo el admin. */
   async reiniciarSalidasMinijuego(codigo: string, usuario: string): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
