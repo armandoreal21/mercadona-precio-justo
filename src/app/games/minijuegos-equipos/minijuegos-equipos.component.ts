@@ -1496,6 +1496,16 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   @Input() isAdmin = false;
 
   readonly nombreMinijuego = NOMBRE_MINIJUEGO;
+  // Salidas del navegador durante un turno: pestaña oculta, o ventana que pierde el foco (indicativo)
+  private ultimaSalida = 0;
+  private salidasListener = (() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return null;
+    const alOcultarPestana = () => { if (document.visibilityState === 'hidden') this.reportarSalida('pestana'); };
+    const alPerderFoco = () => { if (document.visibilityState === 'visible') this.reportarSalida('ventana'); };
+    document.addEventListener('visibilitychange', alOcultarPestana);
+    window.addEventListener('blur', alPerderFoco);
+    return true;
+  })();
   respuesta = '';
   error: string | null = null;
   ahora = Date.now();
@@ -3315,6 +3325,17 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   get ayudantesActuales(): string[] {
     return this.ayudantes(this.est?.turno?.equipoId || '');
+  }
+
+  /** Registra una salida del navegador solo si hay un turno en marcha; se ignoran ráfagas de menos de 1 s. */
+  private reportarSalida(tipo: 'pestana' | 'ventana'): void {
+    if (!this.sala || !this.currentName) return;
+    const t: any = (this.est as any)?.turno;
+    if (!t || !t.iniciado || this.est?.fase !== 'jugando') return;
+    const ahoraMs = Date.now();
+    if (ahoraMs - this.ultimaSalida < 1000) return;
+    this.ultimaSalida = ahoraMs;
+    this.salaService.registrarSalidaMinijuego(this.sala.codigo, this.currentName, tipo);
   }
 
   /** Miembros del equipo que dan pistas (todos menos el capitán). */

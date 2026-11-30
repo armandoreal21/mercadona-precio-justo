@@ -80,6 +80,7 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
             <div *ngFor="let j of sala.jugadores"
                  class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700 text-sm">
               <span [class.text-yellow-300]="j.esAdmin" class="font-semibold">{{ j.nombre }}</span>
+              <span *ngIf="salidasDe(j.nombre) as sal" class="text-[10px] text-amber-300" title="Veces que ha salido del navegador durante un turno (indicativo)">📑 {{ sal.pestana }} · 🪟 {{ sal.ventana }}</span>
               <span *ngIf="j.esAdmin" class="text-xs">👑</span>
               <button *ngIf="isCurrentAdmin() && !j.esAdmin" (click)="expulsarJugador(j.nombre)"
                       title="Expulsar jugador" class="text-rose-400 hover:text-rose-300 text-xs ml-1 font-bold">
@@ -109,6 +110,7 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
                   <div *ngFor="let j of getJugadoresEquipo(eq.id)"
                        class="flex justify-between items-center text-xs bg-slate-900/80 p-1.5 rounded-lg">
                     <span class="font-semibold">{{ j.nombre }}</span>
+                    <span *ngIf="salidasDe(j.nombre) as sal" class="text-[10px] text-amber-300" title="Veces que ha salido del navegador durante un turno (indicativo)">📑 {{ sal.pestana }} · 🪟 {{ sal.ventana }}</span>
                     <div class="flex items-center gap-1">
                       <!-- Admin team mover -->
                       <select *ngIf="isCurrentAdmin()" [ngModel]="j.equipoId"
@@ -129,6 +131,14 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
                   </div>
                 </div>
               </div>
+            </div>
+
+            <!-- Admin: reinicio de contadores de salidas (debajo de los equipos) -->
+            <div *ngIf="isCurrentAdmin()" class="mt-3 flex justify-end">
+              <button (click)="reiniciarSalidas()" title="Pone a 0 los contadores de salidas de todos"
+                      class="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300">
+                ↺ Reiniciar contadores de salidas
+              </button>
             </div>
 
             <!-- Admin: Agregar nuevo equipo en caliente -->
@@ -346,6 +356,20 @@ export class SalaShellComponent implements OnInit, OnDestroy {
     } catch (e) {
       return false;
     }
+  }
+
+  /** Admin: pone a cero los contadores de salidas de todos los jugadores. */
+  async reiniciarSalidas(): Promise<void> {
+    if (!this.isCurrentAdmin() || !this.currentName) return;
+    await this.salaService.reiniciarSalidasMinijuego(this.codigo, this.currentName);
+    this.refreshSala();
+  }
+
+  /** Salidas del navegador de un jugador en el minijuego (0 y 0 si no ha salido). */
+  salidasDe(nombre: string): { pestana: number; ventana: number } | null {
+    if (this.sala?.tipoJuego !== 'minijuegos-equipos') return null;
+    const s: any = (this.sala as any)?.estadoMinijuegos?.salidas?.[nombre];
+    return s || { pestana: 0, ventana: 0 };
   }
 
   toggleParticipantes(): void {

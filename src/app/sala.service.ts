@@ -2179,6 +2179,34 @@ export class SalaService {
     return res.slice(0, rondas);
   }
 
+  /** Cuenta cuándo un jugador sale del navegador durante un turno de minijuego: pestaña oculta o ventana sin foco. Solo es indicativo. */
+  async registrarSalidaMinijuego(codigo: string, usuario: string, tipo: 'pestana' | 'ventana'): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      if (est.fase !== 'jugando' || !est.turno || !est.turno.iniciado) return false;
+      const salidas: Record<string, { pestana: number; ventana: number }> = { ...((est as any).salidas || {}) };
+      const actual = salidas[usuario] || { pestana: 0, ventana: 0 };
+      salidas[usuario] = { ...actual, [tipo]: actual[tipo] + 1 };
+      (est as any).salidas = salidas;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Pone a cero los contadores de salidas de todos los jugadores. Solo el admin. */
+  async reiniciarSalidasMinijuego(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin) return false;
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const a0: Record<string, { pestana: number; ventana: number }> = {};
+      for (const j of sala.jugadores) a0[j.nombre] = { pestana: 0, ventana: 0 };
+      (est as any).salidas = a0;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
   /** El capitán del equipo en turno (o el admin, como respaldo) pulsa Empezar: arranca el reloj del turno. */
   async empezarTurnoMinijuego(codigo: string, usuario: string): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
