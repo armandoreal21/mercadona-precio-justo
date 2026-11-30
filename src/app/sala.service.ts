@@ -2220,6 +2220,19 @@ export class SalaService {
     });
   }
 
+  /** Línea de tiempo: el admin cierra el turno del equipo si el capitán no puede seguir. La etapa en curso no suma puntos; los ya resueltos se mantienen. */
+  async terminarTurnoLineaAdmin(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const t = est.turno;
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (est.fase !== 'jugando' || !t || t.tipo !== 'linea' || !esAdmin) return false;
+      this.cerrarTurnoMinijuego(sala, est);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
   /** Línea de tiempo: arrastrar un evento de una posición a otra (solo el capitán, antes de resolver). */
   async reordenarLineaMinijuego(codigo: string, usuario: string, desde: number, hasta: number): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {

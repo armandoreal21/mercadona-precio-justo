@@ -575,6 +575,17 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
           </div>
         </div>
         <div *ngIf="isAdmin" class="space-y-2">
+          <div class="text-sm text-white">🕰️ Línea de tiempo: rango de años</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="flex flex-col gap-1 text-slate-300">Desde
+              <input type="number" [max]="anioHastaLineaBorrador" [(ngModel)]="anioDesdeLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
+            </label>
+            <label class="flex flex-col gap-1 text-slate-300">Hasta (por defecto, el año actual: {{ anioActualLinea }})
+              <input type="number" [min]="anioDesdeLineaBorrador" [max]="anioActualLinea" [(ngModel)]="anioHastaLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
+            </label>
+          </div>
+        </div>
+        <div *ngIf="isAdmin" class="space-y-2">
           <div class="text-sm text-white">🛒 El Precio Justo: configuración</div>
           <div class="grid grid-cols-2 gap-2 text-xs">
             <label class="flex flex-col gap-1 text-slate-300">Rondas internas
@@ -692,7 +703,10 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
               <div *ngIf="esCapitan && lineaResuelto" class="flex gap-2">
                 <button (click)="avanzarLinea()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ lineaNivel >= 3 ? 'Terminar turno' : 'Siguiente etapa' }}</button>
               </div>
-              <div class="text-xs text-slate-300 text-center">Etapa {{ lineaNivel }} de 3 </div>
+              <div *ngIf="isAdmin" class="flex gap-2 pt-1 border-t border-slate-700">
+                <button (click)="terminarTurnoLinea()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2 rounded-lg text-xs">⏹ Terminar turno (admin)</button>
+              </div>
+              <div class="text-xs text-slate-300 text-center">Etapa {{ lineaNivel }} de 3 · {{ lineaItems.length }} eventos</div>
             </div>
 
             <div *ngSwitchCase="'secuencia'" class="space-y-3">
@@ -1572,6 +1586,10 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   respuestaSub = '';
   errorRespSub: string | null = null;
   private subastaSeleccionPedida = false;
+  // Línea de tiempo: rango de años de los eventos (por defecto, de 1990 al año actual)
+  anioActualLinea = new Date().getFullYear();
+  anioDesdeLineaBorrador = 1990;
+  anioHastaLineaBorrador = new Date().getFullYear();
   // El Precio Justo dentro del minijuego
   rondasPrecioBorrador = 3;
   tiempoPrecioBorrador = 45;
@@ -1919,6 +1937,15 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   transicionFila(i: number): string {
     return this.esArrastrado(i) ? 'none' : 'transform 150ms ease';
+  }
+
+  /** El admin cierra el turno de la línea de tiempo (si el capitán no puede seguir). La etapa en curso no suma puntos. */
+  async terminarTurnoLinea(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    if (!window.confirm('¿Terminar el turno de este equipo? La etapa en curso no sumará puntos.')) return;
+    this.error = null;
+    const ok = await this.salaService.terminarTurnoLineaAdmin(this.sala.codigo, this.currentName);
+    if (!ok) this.error = 'No se ha podido terminar el turno.';
   }
 
   async resolverLinea(): Promise<void> {
@@ -3584,7 +3611,11 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoPal = elegidos.includes('palabra') ? await this.cargarPalabrasJuego() : [];
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
-    const eventosLinea = elegidos.includes('linea') ? await this.cargarEventosLinea() : [];
+    const eventosLinea = elegidos.includes('linea') ? (await this.cargarEventosLinea()).filter(e => e.anio >= Number(this.anioDesdeLineaBorrador) && e.anio <= Number(this.anioHastaLineaBorrador)) : [];
+    if (elegidos.includes('linea') && eventosLinea.length < 5) {
+      this.error = `Solo hay ${eventosLinea.length} eventos entre ${this.anioDesdeLineaBorrador} y ${this.anioHastaLineaBorrador}. Amplía el rango (hacen falta al menos 5).`;
+      return;
+    }
     const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea);
     if (!ok) this.error = 'No se pudo iniciar la partida. Revisa los capitanes.';
   }
