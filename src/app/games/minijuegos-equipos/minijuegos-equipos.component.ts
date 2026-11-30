@@ -19,7 +19,7 @@ const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
   codigo: { resumen: 'Hay que adivinar un código de dígitos. Cada pista descarta combinaciones: un dígito exacto, si es par o impar, si dos dígitos son iguales o cuánto suman. Hay que escribir el código completo.', ejemplo: 'Ejemplo: código de 3 cifras. Pistas: "El dígito 1 es 4", "El dígito 3 es 9" y "La suma de todos es 15" → 4 + ? + 9 = 15 → respuesta: 429.' },
   metro: { resumen: 'Hay varias líneas de metro con sus estaciones. Hay que ir de la estación origen a la destino con el menor número de transbordos. Cambiar de línea en una estación cuenta como un transbordo. Las líneas cerradas por obras no sirven.', ejemplo: 'Ejemplo: de Plaza Norte a Puente Real. Línea azul: Plaza Norte → Mercado. Línea roja: Mercado → Puente Real. Respuesta: 1 transbordo (en Mercado).' },
   ecuacion: { resumen: 'La operación usa símbolos en lugar de signos. Cada símbolo es una operación (suma, resta, multiplicación o división exacta) y las pistas dicen cuál. Hay que calcular el resultado.', ejemplo: 'Ejemplo: pantalla 8 ▲ 3. Pista: "▲ es la resta" → 8 − 3 = 5 → respuesta: 5.' },
-  palabra: { resumen: 'Todos veis las letras desordenadas en pantalla. Quien descubra la palabra la dice en voz alta y el capitán la escribe. Vale cualquier palabra real que se pueda formar con esas letras, usando cada una una sola vez.', ejemplo: 'Ejemplo: en pantalla aparecen O · S · A · C · A → la palabra es CASA.' },
+  palabra: { resumen: 'Aparecen letras desordenadas. Hay que formar la palabra usando todas las letras, una sola vez cada una. El capitán pulsa las letras en orden. Si os atascais: 💡 Pista (−1 punto) fija 2 letras al azar, y 🔄 Cambiar palabra (−2 puntos) cambia la palabra por otra del mismo nivel.', ejemplo: 'Ejemplo: en pantalla aparecen O · S · A · C · A → la palabra es CASA.' },
   carrera: { resumen: 'Se muestran corredores y un objetivo. Las pistas comparan sus llegadas: quién llegó antes, en qué puesto o si está entre los tres primeros. Hay que deducir el puesto final del objetivo.', ejemplo: 'Ejemplo: pista "Marta llegó en la posición 2" y pregunta por Marta → respuesta: 2.' },
   torres: { resumen: 'Hay tres torres y varios discos de distinto tamaño. Al principio están todos en la torre 1. Hay que pasarlos a las torres de la pista. Solo se mueve el disco de arriba, y nunca un disco grande sobre uno pequeño.', ejemplo: 'Ejemplo: toca la torre 1 y después la torre 3 para mover su disco de arriba. Si la pista dice "Torre 3, de abajo a arriba: 3, 2, 1", el disco grande es el primero en ir a la torre 3.' },
   pinta: { resumen: 'Hay una cuadrícula en blanco y las pistas describen cada fila con sus colores. Cada toque en una casilla cambia su color en este orden: blanco, azul, rojo, verde, amarillo. Hay que dejarla igual que el patrón.', ejemplo: 'Ejemplo: pista de la fila 1: azul, rojo, blanco → casilla 1 azul, casilla 2 roja, casilla 3 sin color.' },
@@ -146,7 +146,7 @@ const VISTAS_TEXTO: Record<string, { capitan: string[]; ayudante: string[] }> = 
 
 // Vista gráfica: celdas con el mismo aspecto que las pantallas reales del juego.
 interface VCelda { t: string; c: string; }
-interface VFila { txt?: string; celdas?: VCelda[]; }
+interface VFila { txt?: string; celdas?: VCelda[]; titulo?: boolean; }
 const vtxt = (s: string): VFila => ({ txt: s });
 const vfila = (...celdas: VCelda[]): VFila => ({ celdas });
 const vcel = (t: string, c: string): VCelda => ({ t, c });
@@ -458,6 +458,34 @@ const VISTAS_GRAFICAS: Record<string, { capitan: VFila[]; ayudante: VFila[] }> =
   }
 };
 
+// Juegos de todo el equipo (sin capitán): una sola pantalla que ven todos, con el aspecto real del juego.
+const VISTAS_UNICAS: Record<string, VFila[]> = {
+  palabras: [
+    { txt: '🔤 La Palabra Más Larga · Ronda 1 de 3', titulo: true },
+    vfila(vcel('⏱ 45 s', 'bg-rose-600 text-white font-black')),
+    vfila(vcel('A', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('R', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('T', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('O', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('S', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('E', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('N', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('I', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('L', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg'), vcel('P', 'bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 font-black shadow-lg')),
+    vfila(vcel('RATONES', 'bg-slate-900 border-2 border-cyan-400 text-cyan-300 font-black tracking-widest'), vcel('Añadir', 'bg-cyan-400 text-slate-900 font-black')),
+    vfila(vcel('✅ RATONES · 7 letras', 'bg-emerald-600 text-white font-black'), vcel('TREN · 4 letras', 'bg-slate-700 text-slate-300')),
+    { txt: 'Gana el equipo con la palabra más larga. Si empatan, ganan los dos.' }
+  ],
+  subasta: [
+    { txt: '🧠 La Subasta de Respuestas · Ronda 1 de 3', titulo: true },
+    { txt: 'CATEGORÍA', titulo: true },
+    vfila(vcel('Países con playas famosas', 'bg-yellow-300 text-slate-950 font-black text-sm')),
+    vfila(vcel('⏱ 45 s', 'bg-slate-800 text-yellow-300 font-black')),
+    vfila(vcel('✅ Maldivas', 'bg-emerald-600 text-white font-bold'), vcel('✅ Tailandia', 'bg-emerald-600 text-white font-bold'), vcel('Bora Bora', 'bg-slate-700 text-slate-200 font-bold')),
+    vfila(vcel('Escribe una respuesta', 'bg-slate-900 border-2 border-slate-600 text-slate-400'), vcel('Enviar', 'bg-cyan-400 text-slate-900 font-black')),
+    { txt: 'Después cada equipo elige sus mejores respuestas y confirma. Cada respuesta válida suma punto.' }
+  ],
+  precio: [
+    { txt: '🛒 El Precio Justo · Ronda 1 de 3', titulo: true },
+    vfila(vcel('🥓', 'bg-white text-3xl'), vcel('Jamón Serrano 100 g', 'bg-white text-slate-900 font-black text-sm')),
+    vfila(vcel('⏱ 45 s', 'bg-slate-800 text-yellow-300 font-black'), vcel('Tu apuesta', 'bg-slate-800 text-slate-300'), vcel('2,50 €', 'bg-slate-950 border-2 border-cyan-400 text-cyan-300 font-black text-lg')),
+    vfila(vcel('Precio real: 2,40 €', 'bg-slate-700 text-white font-bold'), vcel('+10 puntos', 'bg-emerald-600 text-white font-black')),
+    { txt: 'Cada uno apuesta en silencio. Gana el más cercano. Mira la clasificación con el botón 🏆.' }
+  ]
+};
+
 @Component({
   selector: 'app-minijuegos-equipos',
   standalone: true,
@@ -569,12 +597,21 @@ const VISTAS_GRAFICAS: Record<string, { capitan: VFila[]; ayudante: VFila[] }> =
       <div *ngIf="est && est.fase === 'jugando' && est.turno && !est.turno.iniciado" class="bg-slate-900 p-5 rounded-2xl border-2 border-cyan-500 space-y-4">
         <div class="text-center space-y-1">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Siguiente turno</div>
-          <div class="text-xl font-black text-white">🛡️ {{ nombreEquipo(est.turno.equipoId) }}</div>
+          <div class="text-xl font-black text-white">🛡️ {{ est.turno.equipoId === 'todos' ? 'Todos los equipos' : nombreEquipo(est.turno.equipoId) }}</div>
           <div class="text-sm text-cyan-300">🧩 {{ nombreMinijuego[est.turno.tipo] }}</div>
         </div>
         <div class="text-sm text-slate-200">{{ instruccionActual.resumen }}</div>
         <div class="text-xs text-slate-300 bg-slate-800 rounded-lg p-3">{{ instruccionActual.ejemplo }}</div>
-        <div class="grid grid-cols-1 gap-2">
+        <div *ngIf="instruccionActual.unica" class="bg-slate-950 border border-cyan-500/40 rounded-2xl p-4 space-y-3">
+          <div class="text-[10px] uppercase tracking-[0.3em] text-cyan-300 text-center">🖥️ Lo que veis todos</div>
+          <ng-container *ngFor="let f of instruccionActual.capitan">
+            <div *ngIf="f.celdas; else txtUnica" class="flex flex-wrap justify-center gap-2">
+              <div *ngFor="let c of f.celdas" class="min-w-[3rem] px-3 h-14 rounded-xl flex items-center justify-center text-base shadow" [ngClass]="c.c">{{ c.t }}</div>
+            </div>
+            <ng-template #txtUnica><div class="text-center" [ngClass]="f.titulo ? 'text-sm font-black text-cyan-300 uppercase tracking-widest' : 'text-xs text-slate-400'">{{ f.txt }}</div></ng-template>
+          </ng-container>
+        </div>
+        <div *ngIf="!instruccionActual.unica" class="grid grid-cols-1 gap-2">
           <div class="bg-slate-950 border border-amber-500/40 rounded-lg p-3 space-y-2">
             <div class="text-[10px] uppercase tracking-wider text-amber-300">👑 Lo que ve el capitán</div>
             <ng-container *ngFor="let f of instruccionActual.capitan">
@@ -3333,13 +3370,15 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   }
 
   /** Resumen y ejemplo del minijuego del turno actual. */
-  get instruccionActual(): { resumen: string; ejemplo: string; capitan: VFila[]; ayudante: VFila[] } {
+  get instruccionActual(): { resumen: string; ejemplo: string; capitan: VFila[]; ayudante: VFila[]; unica: boolean } {
     const t = this.est?.turno?.tipo || '';
     const base = INSTRUCCIONES[t] || { resumen: '', ejemplo: '' };
+    if (VISTAS_UNICAS[t]) return { ...base, unica: true, capitan: VISTAS_UNICAS[t], ayudante: [] };
     const g = VISTAS_GRAFICAS[t];
     const txt = VISTAS_TEXTO[t];
     return {
       ...base,
+      unica: false,
       capitan: g?.capitan ?? (txt?.capitan ?? []).map(l => ({ txt: l })),
       ayudante: g?.ayudante ?? (txt?.ayudante ?? []).map(l => ({ txt: l }))
     };

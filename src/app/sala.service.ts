@@ -2032,7 +2032,7 @@ export class SalaService {
     const ahora = Date.now();
     est.turno = {
       equipoId: 'todos', ronda: est.ronda, tipo: 'palabras', nivel: 1, panel: {}, pistas: [], solucion: null,
-      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: true,
+      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false,
       palabras: {
         ronda: 1, total: cfg.rondas, numLetras: cfg.numLetras, dificultad: cfg.dificultad, tiempoSeg: cfg.tiempoSeg,
         letras: generarLetrasPalabras(cfg.numLetras, cfg.dificultad), tiempoFin: ahora + cfg.tiempoSeg * 1000,
@@ -2190,6 +2190,10 @@ export class SalaService {
       t.iniciado = true;
       t.inicioMs = Date.now();
       t.finMs = t.inicioMs + est.tiempoTurnoSeg * 1000;
+      // Palabras, subasta y precio: el reloj de su ronda arranca al pulsar Empezar, no al crearse
+      if (t.tipo === 'palabras' && (t as any).palabras) (t as any).palabras.tiempoFin = t.inicioMs + (t as any).palabras.tiempoSeg * 1000;
+      if (t.tipo === 'subasta' && (t as any).subasta) (t as any).subasta.tiempoFin = t.inicioMs + (t as any).subasta.tiempoSeg * 1000;
+      if (t.tipo === 'precio' && (t as any).precio) (t as any).precio.tiempoFin = t.inicioMs + (t as any).precio.tiempoSeg * 1000;
       if (t.tipo === 'reactor' && t.estadoJ) {
         const st = JSON.parse(t.estadoJ);
         if (st.t0 === null) { st.t0 = t.inicioMs; t.estadoJ = JSON.stringify(st); }
@@ -2515,7 +2519,7 @@ export class SalaService {
       (est as any).palabrasCfg = { rondas: total, tiempoSeg: tiempo, numLetras: letras, dificultad };
       est.turno = {
         equipoId: 'todos', ronda: est.ronda, tipo: 'palabras', nivel: 1, panel: {}, pistas: [], solucion: null,
-        aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: true,
+        aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false,
         palabras: {
           ronda: 1, total, numLetras: letras, dificultad, tiempoSeg: tiempo,
           letras: generarLetrasPalabras(letras, dificultad), tiempoFin: ahora + tiempo * 1000,
@@ -2814,7 +2818,7 @@ export class SalaService {
     const tiempo = cfg.tiempoSeg;
     est.turno = {
       equipoId: 'todos', ronda: est.ronda, tipo: 'subasta', nivel: 1, panel: {}, pistas: [], solucion: null,
-      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: true,
+      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false,
       subasta: {
         ronda: 1, total: cfg.rondas, tiempoSeg: tiempo, dificultad: cfg.dificultad,
         puntosPorRespuesta: cfg.dificultad === 'dificil' ? 2 : 1,
@@ -3176,7 +3180,7 @@ export class SalaService {
     const ahora = Date.now();
     est.turno = {
       equipoId: 'todos', ronda: est.ronda, tipo: 'precio', nivel: 1, panel: {}, pistas: [], solucion: null,
-      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: true,
+      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false,
       precio: {
         ronda: 1, total: cfg.rondas, tiempoSeg: cfg.tiempoSeg, productos: cfg.productos,
         producto: this.siguienteProductoPrecio(est), tiempoFin: ahora + cfg.tiempoSeg * 1000,
