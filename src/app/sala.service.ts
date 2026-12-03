@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Sala, Jugador, ResultadoRonda, HistorialRonda, Equipo, EstadoPalabraMasLarga, PalabraAportada, SeleccionEquipoPalabra, ModoPuntuacionPalabras, DificultadPalabras, EstadoSubastaRespuestas, EstadoCodigoSecreto, EstadoPreguntasAnonimas, RespuestaAgrupada, EstadoMinijuegos, TipoMinijuego } from './core/models/sala.model';
 import { ModoJuego } from './core/models/game.model';
+import { EstadoUbicaciones, UbicacionAportada, RondaUbicaciones, EstimacionUbicacion } from './core/models/sala.model';
 import { TIPOS_MINIJUEGO, generarPuzle, validarRespuesta, barajar, PENALIZACION_ERROR_MS, SEG_TURNO_DEFAULT, aplicarAccionJuego, comprobarJuego, aplicarControlReactor, aplicarAccionPuntero, aplicarSemaforo, aplicarBarco, aplicarCocina, aplicarGrua, aplicarQuienVaPrimero, nuevaEtapaQVP, aplicarSimon, generarLetrasPalabras, validarLetrasPalabras, ganadoresRondaPalabras } from './games/minijuegos-equipos/minijuegos.logic';
 
 export { Sala, Jugador, ResultadoRonda, HistorialRonda, Equipo, EstadoPalabraMasLarga, PalabraAportada, SeleccionEquipoPalabra, ModoPuntuacionPalabras, DificultadPalabras };
@@ -377,8 +378,8 @@ export class SalaService {
       this.broadcastState(salas);
       this.pendingSync = false;
     } else {
-      // do not attempt HTTP /sync fallback when running on hosted HTTPS - rely on localStorage or Firebase
       this.pendingSync = true;
+      this.enviarPorHttp(salas);
     }
 
     if (typeof window !== 'undefined') {
@@ -1589,7 +1590,49 @@ export class SalaService {
     return false;
   }
 
+  /** URL HTTP del servidor de sincronización (la misma que el WebSocket, con http). */
+  private urlServidorHttp(): string {
+    const host = (typeof window !== 'undefined' && window.location) ? window.location.hostname : 'localhost';
+    const ws = String((window as any).__env?.WS_URL || `ws://${host}:3001`);
+    return ws.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+  }
+
+  /**
+   * Antes de escribir, trae el estado más reciente del servidor. El servidor guarda la sala entera:
+   * si se escribe con una copia vieja, se pisan los cambios de los demás (por ejemplo, puntos de Ubicaciones).
+   */
+  /** Envía el estado al servidor por HTTP cuando no hay WebSocket abierto (si no, el cambio solo quedaría en local). */
+  private enviarPorHttp(salas: Sala[]): void {
+    try {
+      fetch(`${this.urlServidorHttp()}/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: this.clientId, state: { salasActivas: salas } })
+      }).catch(() => { /* sin servidor */ });
+    } catch (e) {
+      // sin servidor
+    }
+  }
+
+  private async sincronizarAntesDeEscribir(): Promise<void> {
+    if (this.useFirebase || !this.useWebsocket) return;
+    try {
+      const controlador = new AbortController();
+      const temporizador = setTimeout(() => controlador.abort(), 1500);
+      const res = await fetch(`${this.urlServidorHttp()}/state`, { signal: controlador.signal });
+      clearTimeout(temporizador);
+      if (!res.ok) return;
+      const estado: any = await res.json();
+      if (estado && Array.isArray(estado.salasActivas)) {
+        this.guardarLocal(estado.salasActivas);
+      }
+    } catch (e) {
+      // Sin servidor: se trabaja con la copia local
+    }
+  }
+
   private async mutarSalaUnaVez(codigo: string, mutator: (sala: Sala) => boolean): Promise<boolean> {
+    await this.sincronizarAntesDeEscribir();
     const upCode = (codigo || '').toUpperCase();
     if (this.useFirebase && this.firebaseDb) {
       let aplicado = false;
@@ -2049,6 +2092,7 @@ export class SalaService {
     if (tipo === 'palabras') { this.crearTurnoPalabras(sala, est); return; }
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
     if (tipo === 'precio') { this.crearTurnoPrecio(sala, est); return; }
+    if (tipo === 'ubicaciones') { this.crearTurnoUbicaciones(sala, est); return; }
     const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
     if (tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
     if (tipo === 'linea') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
@@ -2085,7 +2129,7 @@ export class SalaService {
     // Dibújalo: no se cierra el turno hasta que el capitán rival valide los aciertos pendientes
     if ((t as any).tipo === 'dibujo' && !(t as any).validado) return;
     // El turno de palabras se cierra con su propio flujo (cerrarMinijuegoPalabras)
-    if ((t as any).tipo === 'palabras' || (t as any).tipo === 'subasta' || (t as any).tipo === 'precio') return;
+    if ((t as any).tipo === 'palabras' || (t as any).tipo === 'subasta' || (t as any).tipo === 'precio' || (t as any).tipo === 'ubicaciones') return;
     est.resultados.push({ ronda: t.ronda, equipoId: t.equipoId, tipo: t.tipo, aciertos: t.aciertos, errores: t.errores });
     est.aciertosTotales[t.equipoId] = (est.aciertosTotales[t.equipoId] || 0) + t.aciertos;
 
@@ -2479,6 +2523,7 @@ export class SalaService {
       t.inicioMs = Date.now();
       t.finMs = t.inicioMs + est.tiempoTurnoSeg * 1000;
       if (t.tipo === 'linea') t.finMs = Number.MAX_SAFE_INTEGER; // línea de tiempo: sin cronómetro
+      if (t.tipo === 'ubicaciones') t.finMs = Number.MAX_SAFE_INTEGER; // ubicaciones: sin cronómetro
       // Palabras, subasta y precio: el reloj de su ronda arranca al pulsar Empezar, no al crearse
       if (t.tipo === 'palabras' && (t as any).palabras) (t as any).palabras.tiempoFin = t.inicioMs + (t as any).palabras.tiempoSeg * 1000;
       if (t.tipo === 'subasta' && (t as any).subasta) (t as any).subasta.tiempoFin = t.inicioMs + (t as any).subasta.tiempoSeg * 1000;
@@ -3651,6 +3696,326 @@ export class SalaService {
       sala.updatedAt = Date.now();
       return true;
     });
+  }
+
+  // ====================================================================
+  // JUEGO: UBICACIONES (distancia andando entre dos puntos)
+  // Cada jugador pone un punto. En cada ronda se cruzan dos al azar y el resto
+  // estima cuántos metros hay andando. Gana la estimación más cercana.
+  // ====================================================================
+
+  private asegurarEstadoUbicaciones(sala: Sala): EstadoUbicaciones {
+    if (!sala.estadoUbicaciones) {
+      sala.estadoUbicaciones = {
+        fase: 'aportando',
+        ronda: 0,
+        totalRondas: Math.max(1, sala.rondasTotales ?? 3),
+        ubicaciones: {},
+        parejaActual: null,
+        estimaciones: {},
+        resultado: null,
+        historial: [],
+        puntos: {},
+        ganadorJugador: null,
+        ganadorEquipoId: null
+      };
+    }
+    const est = sala.estadoUbicaciones;
+    // Firebase elimina los objetos y listas vacíos: se restauran aquí
+    est.ubicaciones = est.ubicaciones || {};
+    est.estimaciones = est.estimaciones || {};
+    est.historial = est.historial || [];
+    est.puntos = est.puntos || {};
+    return est;
+  }
+
+  /** Un jugador añade su punto (coordenadas y descripción). Una sola vez, mientras se aportan puntos. */
+  async aportarUbicacion(codigo: string, usuario: string, lat: number, lng: number, descripcion: string): Promise<boolean> {
+    const texto = (descripcion || '').trim();
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || texto.length < 3) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoUbicaciones(sala);
+      if (est.fase !== 'aportando') return false;
+      const j = sala.jugadores.find(x => x.nombre === usuario);
+      if (!j) return false;
+      const clave = this.claveJugador(usuario);
+      if (est.ubicaciones[clave]) return false;
+      const aporte: UbicacionAportada = { jugador: usuario, equipoId: j.equipoId ?? null, lat, lng, descripcion: texto };
+      est.ubicaciones[clave] = aporte;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Admin: abre una ronda con dos puntos elegidos al azar. Se puede abrir tras la aportación o tras cada revelación. */
+  async abrirRondaUbicaciones(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoUbicaciones(sala);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin || (est.fase !== 'aportando' && est.fase !== 'revelacion')) return false;
+      if (est.ronda >= est.totalRondas) return false;
+      const lista = Object.values(est.ubicaciones);
+      if (lista.length < 2) return false;
+      const i = Math.floor(Math.random() * lista.length);
+      let j = Math.floor(Math.random() * (lista.length - 1));
+      if (j >= i) j += 1;
+      est.ronda += 1;
+      est.parejaActual = { jugadorA: lista[i].jugador, jugadorB: lista[j].jugador };
+      est.estimaciones = {};
+      est.resultado = null;
+      est.fase = 'estimando';
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Un jugador que no es uno de los dos puntos manda su estimación en metros. Una sola vez por ronda. */
+  async enviarEstimacionUbicaciones(codigo: string, usuario: string, metros: number): Promise<boolean> {
+    if (!isFinite(metros) || metros < 0 || metros > 100000000) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoUbicaciones(sala);
+      if (est.fase !== 'estimando' || !est.parejaActual) return false;
+      if (!sala.jugadores.some(j => j.nombre === usuario)) return false;
+      const clave = this.claveJugador(usuario);
+      if (est.estimaciones[clave] !== undefined) return false;
+      est.estimaciones[clave] = Math.round(metros);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Admin: revela la distancia real de la ronda, asigna el punto a quien más se acerque y, en la última ronda, cierra el juego. */
+  async revelarUbicaciones(codigo: string, usuario: string, metrosReales: number, fuente: string): Promise<boolean> {
+    if (!isFinite(metrosReales) || metrosReales < 0) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoUbicaciones(sala);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin || est.fase !== 'estimando' || !est.parejaActual) return false;
+      const p = est.parejaActual;
+      const nombreDe = (clave: string): string => sala.jugadores.find(j => this.claveJugador(j.nombre) === clave)?.nombre ?? clave;
+      const lista: EstimacionUbicacion[] = Object.entries(est.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
+      const real = Math.round(metrosReales);
+      let ganadores: string[] = [];
+      if (lista.length > 0) {
+        const mejor = Math.min(...lista.map(e => Math.abs(e.metros - real)));
+        ganadores = lista.filter(e => Math.abs(e.metros - real) === mejor).map(e => e.nombre);
+      }
+      ganadores.forEach(n => {
+        const c = this.claveJugador(n);
+        est.puntos[c] = (est.puntos[c] || 0) + 1;
+      });
+      const ronda: RondaUbicaciones = {
+        ronda: est.ronda,
+        jugadorA: p.jugadorA,
+        jugadorB: p.jugadorB,
+        metrosReales: real,
+        fuente,
+        ganadores,
+        estimaciones: lista
+      };
+      est.historial.push(ronda);
+      est.resultado = { metrosReales: real, fuente, ganadores };
+      if (est.ronda >= est.totalRondas) {
+        est.fase = 'terminado';
+        const ranking = Object.entries(est.puntos).sort((a, b) => b[1] - a[1]);
+        if (ranking.length > 0 && ranking[0][1] > 0) {
+          const nombre = nombreDe(ranking[0][0]);
+          est.ganadorJugador = nombre;
+          est.ganadorEquipoId = sala.jugadores.find(j => j.nombre === nombre)?.equipoId ?? null;
+        }
+      } else {
+        est.fase = 'revelacion';
+      }
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Admin: borra el juego de ubicaciones de la sala para empezar de nuevo. */
+  async reiniciarUbicaciones(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin) return false;
+      sala.estadoUbicaciones = null;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  // ====================================================================
+  // MINIJUEGO: UBICACIONES (dentro de Minijuegos por equipos, como El Precio Justo)
+  // Todos aportan un punto al empezar el turno. Luego, en varias rondas internas, se
+  // cruzan dos puntos al azar y los demás estiman la distancia andando. Los puntos se
+  // acumulan y el jugador con más puntos da el punto a su equipo.
+  // ====================================================================
+
+  private ubicacionesDe(est: EstadoMinijuegos): any | null {
+    const t: any = est.turno;
+    if (!t || t.tipo !== 'ubicaciones' || !t.ubicaciones) return null;
+    const U = t.ubicaciones;
+    // Firebase elimina los objetos y listas vacíos: se restauran aquí
+    U.ubicaciones = U.ubicaciones || {};
+    U.estimaciones = U.estimaciones || {};
+    U.historial = U.historial || [];
+    U.puntos = U.puntos || {};
+    return U;
+  }
+
+  private crearTurnoUbicaciones(sala: Sala, est: EstadoMinijuegos): void {
+    const cfg = (est as any).ubicacionesCfg || { rondas: 3 };
+    const ahora = Date.now();
+    est.turno = {
+      equipoId: 'todos', ronda: est.ronda, tipo: 'ubicaciones', nivel: 1, panel: {}, pistas: [], solucion: null,
+      aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false,
+      ubicaciones: {
+        fase: 'aportando', ronda: 0, totalRondas: Math.max(1, cfg.rondas || 3),
+        ubicaciones: {}, parejaActual: null, estimaciones: {}, resultado: null,
+        historial: [], puntos: {}, ganadorJugador: null, ganadorEquipoId: null
+      }
+    } as any;
+  }
+
+  /** Admin: fija el número de rondas internas de Ubicaciones (se llama tras iniciar la partida). */
+  async configurarUbicacionesMinijuego(codigo: string, usuario: string, rondas: number): Promise<boolean> {
+    const total = Math.min(10, Math.max(1, Math.round(Number(rondas) || 3)));
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin) return false;
+      (est as any).ubicacionesCfg = { rondas: total };
+      const U = this.ubicacionesDe(est);
+      if (U && U.fase === 'aportando' && U.ronda === 0) U.totalRondas = total;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Un jugador añade su punto en el turno de Ubicaciones. Una sola vez. */
+  async aportarUbicacionMinijuego(codigo: string, usuario: string, lat: number, lng: number, descripcion: string): Promise<boolean> {
+    const texto = (descripcion || '').trim();
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || texto.length < 3) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const U = this.ubicacionesDe(est);
+      if (!U || U.fase !== 'aportando') return false;
+      const j = sala.jugadores.find(x => x.nombre === usuario);
+      if (!j) return false;
+      const clave = this.claveJugador(usuario);
+      if (U.ubicaciones[clave]) return false;
+      U.ubicaciones[clave] = { jugador: usuario, equipoId: j.equipoId ?? null, lat, lng, descripcion: texto };
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Elige dos puntos al azar y abre la ronda interna para estimar. */
+  private elegirParejaUbicaciones(U: any): boolean {
+    const lista: any[] = Object.values(U.ubicaciones || {});
+    if (lista.length < 2) return false;
+    const i = Math.floor(Math.random() * lista.length);
+    let j = Math.floor(Math.random() * (lista.length - 1));
+    if (j >= i) j += 1;
+    U.ronda += 1;
+    U.parejaActual = { jugadorA: lista[i].jugador, jugadorB: lista[j].jugador };
+    U.estimaciones = {};
+    U.resultado = null;
+    U.fase = 'estimando';
+    return true;
+  }
+
+  /** Admin: abre la primera ronda interna (hacen falta al menos 2 puntos). */
+  async abrirRondaUbicacionesMinijuego(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const U = this.ubicacionesDe(est);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!U || !esAdmin || U.fase !== 'aportando' || U.ronda >= U.totalRondas) return false;
+      if (!this.elegirParejaUbicaciones(U)) return false;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Un jugador que no es uno de los dos puntos manda su estimación en metros. */
+  async enviarEstimacionUbicacionesMinijuego(codigo: string, usuario: string, metros: number): Promise<boolean> {
+    if (!isFinite(metros) || metros < 0 || metros > 100000000) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const U = this.ubicacionesDe(est);
+      if (!U || U.fase !== 'estimando' || !U.parejaActual) return false;
+      if (!sala.jugadores.some(j => j.nombre === usuario)) return false;
+      const clave = this.claveJugador(usuario);
+      if (U.estimaciones[clave] !== undefined) return false;
+      U.estimaciones[clave] = Math.round(metros);
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Admin: revela la distancia real de la ronda interna y da 1 punto a quien más se acerque. */
+  async revelarUbicacionesMinijuego(codigo: string, usuario: string, metrosReales: number, fuente: string): Promise<boolean> {
+    if (!isFinite(metrosReales) || metrosReales < 0) return false;
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const U = this.ubicacionesDe(est);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!U || !esAdmin || U.fase !== 'estimando' || !U.parejaActual) return false;
+      const p = U.parejaActual;
+      const nombreDe = (clave: string): string => sala.jugadores.find(j => this.claveJugador(j.nombre) === clave)?.nombre ?? clave;
+      const lista: EstimacionUbicacion[] = Object.entries(U.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
+      const real = Math.round(metrosReales);
+      let ganadores: string[] = [];
+      if (lista.length > 0) {
+        const mejor = Math.min(...lista.map(e => Math.abs(e.metros - real)));
+        ganadores = lista.filter(e => Math.abs(e.metros - real) === mejor).map(e => e.nombre);
+      }
+      ganadores.forEach(n => {
+        const c = this.claveJugador(n);
+        U.puntos[c] = (U.puntos[c] || 0) + 1;
+      });
+      U.historial.push({ ronda: U.ronda, jugadorA: p.jugadorA, jugadorB: p.jugadorB, metrosReales: real, fuente, ganadores, estimaciones: lista });
+      U.resultado = { metrosReales: real, fuente, ganadores };
+      U.fase = 'revelacion';
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Admin: tras revelar, pasa a la siguiente ronda interna o, en la última, cierra el turno y da el punto al equipo. */
+  async avanzarUbicacionesMinijuego(codigo: string, usuario: string): Promise<boolean> {
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const U = this.ubicacionesDe(est);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!U || !esAdmin || U.fase !== 'revelacion') return false;
+      if (U.ronda < U.totalRondas) {
+        if (!this.elegirParejaUbicaciones(U)) return false;
+      } else {
+        this.cerrarMinijuegoUbicaciones(sala, est);
+      }
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
+  /** Cierre del turno: el jugador con más puntos da el punto a su equipo (empate: uno por cada equipo empatado). */
+  private cerrarMinijuegoUbicaciones(sala: Sala, est: EstadoMinijuegos): void {
+    const U: any = (est.turno as any)?.ubicaciones;
+    const puntos: Record<string, number> = U?.puntos || {};
+    const top = Math.max(0, ...Object.values(puntos).map(Number));
+    const claves = Object.keys(puntos).filter(c => top > 0 && puntos[c] === top);
+    const jugadorDe = (c: string) => sala.jugadores.find(j => this.claveJugador(j.nombre) === c);
+    const equipos = [...new Set(claves.map(c => jugadorDe(c)?.equipoId).filter((e): e is string => !!e))];
+    if (equipos.length > 0) equipos.forEach(e => { est.puntos[e] = (est.puntos[e] || 0) + 1; });
+    est.equiposOrden.forEach(e => est.resultados.push({ ronda: est.ronda, equipoId: e, tipo: 'ubicaciones' as any, aciertos: 0, errores: 0 }));
+    est.turno = null;
+    if (est.ronda >= est.totalRondas) {
+      est.fase = 'terminado';
+      this.determinarGanadorMinijuegos(est);
+      return;
+    }
+    est.ronda += 1;
+    this.abrirTurnoMinijuego(sala, est, est.equiposOrden[(est.ronda - 1) % est.equiposOrden.length]);
   }
 
   /** Reinicia los minijuegos conservando los juegos elegidos y la configuración (no los capitanes). */

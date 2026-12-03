@@ -71,6 +71,17 @@ export const JUEGOS_DISPONIBLES: GameDefinition[] = [
     configDefecto: {
       rondasTotales: 5
     }
+  },
+  {
+    id: 'ubicaciones',
+    nombre: 'Ubicaciones',
+    descripcion: 'Cada jugador marca un punto en el mapa (o pega sus coordenadas de Google Maps) y escribe qué es. En cada ronda se cruzan dos puntos al azar y el resto estima cuántos metros hay andando entre ellos. Gana quien más se acerque; al final, el jugador con más puntos da el punto a su equipo.',
+    icono: '📍',
+    modosSoportados: ['equipos_multiusuario', 'individual'],
+    minJugadores: 2,
+    configDefecto: {
+      rondasTotales: 3
+    }
   }
 ];
 

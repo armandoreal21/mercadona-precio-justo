@@ -10,11 +10,12 @@ import { SubastaRespuestasComponent } from '../../games/subasta-respuestas/subas
 import { CodigoSecretoComponent } from '../../games/codigo-secreto/codigo-secreto.component';
 import { PreguntasAnonimasComponent } from '../../games/preguntas-anonimas/preguntas-anonimas.component';
 import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minijuegos-equipos.component';
+import { UbicacionesComponent } from '../../games/ubicaciones/ubicaciones.component';
 
 @Component({
   selector: 'app-sala-shell',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, PrecioJustoComponent, PalabraMasLargaComponent, SubastaRespuestasComponent, CodigoSecretoComponent, PreguntasAnonimasComponent, MinijuegosEquiposComponent],
+  imports: [CommonModule, RouterModule, FormsModule, PrecioJustoComponent, PalabraMasLargaComponent, SubastaRespuestasComponent, CodigoSecretoComponent, PreguntasAnonimasComponent, MinijuegosEquiposComponent, UbicacionesComponent],
   template: `
     <div class="min-h-screen bg-slate-900 p-4 text-white mpj-theme">
       <div *ngIf="!sala" class="max-w-2xl mx-auto p-6 bg-slate-800 rounded-xl text-center">
@@ -202,6 +203,12 @@ import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minij
                                   [currentName]="currentName"
                                   [isAdmin]="isCurrentAdmin()">
           </app-minijuegos-equipos>
+
+          <app-ubicaciones *ngSwitchCase="'ubicaciones'"
+                           [sala]="sala"
+                           [currentName]="currentName"
+                           [isAdmin]="isCurrentAdmin()">
+          </app-ubicaciones>
 
           <!-- Fallback or future game -->
           <div *ngSwitchDefault class="p-8 text-center bg-slate-900 rounded-xl">
@@ -456,6 +463,8 @@ export class SalaShellComponent implements OnInit, OnDestroy {
         return '💬 Preguntas Anónimas';
       case 'minijuegos-equipos':
         return '🧩 Minijuegos por Equipos';
+      case 'ubicaciones':
+        return '📍 Ubicaciones';
       default:
         return tipoJuego;
     }

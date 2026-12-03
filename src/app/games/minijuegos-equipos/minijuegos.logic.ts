@@ -1,6 +1,6 @@
 import { TipoMinijuego } from '../../core/models/sala.model';
 
-export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo'];
+export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones'];
 
 export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   secuencia: '🔣 Símbolos en secuencia',
@@ -29,7 +29,8 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   precio: '🛒 El Precio Justo',
   balanza: '⚖️ Balanza',
   linea: '🕰️ Línea de tiempo',
-  dibujo: '🎨 Dibújalo'
+  dibujo: '🎨 Dibújalo',
+  ubicaciones: '📍 Ubicaciones'
 };
 
 export interface Puzle {
@@ -91,6 +92,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'palabras': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'subasta': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'precio': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+    case 'ubicaciones': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'linea': return generarLinea(L, n, usadas, catalogo);
     case 'dibujo': return generarDibujo(L, n, usadas, catalogo);
   }

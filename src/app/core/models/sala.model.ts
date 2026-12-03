@@ -172,7 +172,7 @@ export interface EstadoPreguntasAnonimas {
   respuestasAgrupadas: Record<number, RespuestaAgrupada[]>; // indexPregunta -> array de respuestas agrupadas
 }
 
-export type TipoMinijuego = 'secuencia' | 'cableado' | 'mapa' | 'codigo' | 'metro' | 'ecuacion' | 'palabra' | 'carrera' | 'torres' | 'pinta' | 'mezcla' | 'deslizante' | 'balanza' | 'fraude' | 'reactor' | 'puntero' | 'semaforo' | 'barco' | 'cocina' | 'grua' | 'quien' | 'simon' | 'palabras' | 'subasta' | 'precio' | 'linea' | 'dibujo';
+export type TipoMinijuego = 'secuencia' | 'cableado' | 'mapa' | 'codigo' | 'metro' | 'ecuacion' | 'palabra' | 'carrera' | 'torres' | 'pinta' | 'mezcla' | 'deslizante' | 'balanza' | 'fraude' | 'reactor' | 'puntero' | 'semaforo' | 'barco' | 'cocina' | 'grua' | 'quien' | 'simon' | 'palabras' | 'subasta' | 'precio' | 'linea' | 'dibujo' | 'ubicaciones';
 
 export interface TurnoMinijuego {
   equipoId: string;
@@ -215,6 +215,47 @@ export interface EstadoMinijuegos {
   ganadorEquipoId: string | null;
 }
 
+// ==========================================
+// JUEGO: UBICACIONES (distancia andando entre dos puntos)
+// ==========================================
+
+export interface UbicacionAportada {
+  jugador: string;
+  equipoId: string | null;
+  lat: number;
+  lng: number;
+  descripcion: string;
+}
+
+export interface EstimacionUbicacion {
+  nombre: string;
+  metros: number;
+}
+
+export interface RondaUbicaciones {
+  ronda: number;
+  jugadorA: string;
+  jugadorB: string;
+  metrosReales: number;
+  fuente: string;
+  ganadores: string[];
+  estimaciones: EstimacionUbicacion[];
+}
+
+export interface EstadoUbicaciones {
+  fase: 'aportando' | 'estimando' | 'revelacion' | 'terminado';
+  ronda: number;
+  totalRondas: number;
+  ubicaciones: Record<string, UbicacionAportada>;  // clave: claveJugador(nombre)
+  parejaActual: { jugadorA: string; jugadorB: string } | null;
+  estimaciones: Record<string, number>;            // clave: claveJugador(nombre) -> metros
+  resultado: { metrosReales: number; fuente: string; ganadores: string[] } | null;
+  historial: RondaUbicaciones[];
+  puntos: Record<string, number>;                  // clave: claveJugador(nombre)
+  ganadorJugador: string | null;
+  ganadorEquipoId: string | null;
+}
+
 export interface Sala {
   codigo: string;
   nombre: string;
@@ -240,6 +281,8 @@ export interface Sala {
   estadoPreguntasAnonimas?: EstadoPreguntasAnonimas | null;
   // Estado específico para "Minijuegos por equipos"
   estadoMinijuegos?: EstadoMinijuegos | null;
+  // Estado específico para "Ubicaciones"
+  estadoUbicaciones?: EstadoUbicaciones | null;
   createdAt?: number;
   updatedAt?: number;
 }

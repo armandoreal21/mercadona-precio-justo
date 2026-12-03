@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { Sala, EstadoMinijuegos } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
 import { NOMBRE_MINIJUEGO, SEG_TURNO_DEFAULT, TIPOS_MINIJUEGO, PROTOCOLO_REACTOR, ganadoresRondaPalabras, validarLetrasPalabras } from './minijuegos.logic';
+import { UbicacionesComponent } from '../ubicaciones/ubicaciones.component';
 
 interface LineaMapa { eje: 'fila' | 'columna'; indice: number; muros: boolean[]; }
 interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: string[]; texto?: string; cerrada?: boolean; }
@@ -39,6 +40,7 @@ const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
   precio: { resumen: 'Todos adivináis el precio de un producto del catálogo. Cada uno pone su apuesta sin ver las de los demás. Puntúan los más cercanos, con bonus por acertar exacto. Gana quien más puntos acumule; su equipo suma el punto del minijuego.', ejemplo: 'Ejemplo: "Yo digo 2,50 €." Si el precio real es 2,40 €, sumas 10 puntos si eres el más cercano.' },
   palabras: { resumen: 'Todos los equipos buscan la palabra más larga con las letras que aparecen en pantalla, a la vez. Hay varias rondas internas; el equipo que gane más rondas suma el punto del minijuego. Si las palabras se empatan, ganan los dos equipos esa ronda.', ejemplo: 'Ejemplo: "Con las letras A, R, T, O, S, E, N, I, L, P, todos escribid la palabra más larga que podáis formar."' },
   simon: { resumen: 'El módulo muestra un código y una secuencia de destellos de colores. Cada destello hay que responderlo con el color que indica la tabla de ese código. Hay códigos parecidos que sirven de trampa: hay que mirar siempre el código que dice el capitán. Solo el capitán pulsa; cada error resta tiempo según la configuración del admin.', ejemplo: 'Ejemplo: "Código 263: el destello rojo se responde con el azul. ¿Quién tiene el rojo?"' },
+  ubicaciones: { resumen: 'Todos marcáis un punto en el mapa (o pegáis coordenadas de Google Maps) y escribís qué es. Luego, en varias rondas, se cruzan dos puntos al azar y los demás estimáis cuántos metros hay andando entre ellos. Gana la estimación más cercana y ese jugador suma 1 punto. Al final, el jugador con más puntos da el punto a su equipo.', ejemplo: 'Ejemplo: el punto A es "Estatua de Colón" y el B "Puerta del Sol". Si la estimación de Ana es 1.800 m y la real es 2.100 m, Ana gana la ronda.' },
   balanza: { resumen: 'Hay objetos, cada uno con un peso que aparece en las pistas. Hay que repartirlos en dos bandejas para que pesen lo mismo. Todos los objetos deben quedar en alguna bandeja.', ejemplo: 'Ejemplo: 🍎 pesa 3, 🧱 pesa 5, 📦 pesa 8. Bandeja A: 🍎 y 🧱 (8). Bandeja B: 📦 (8). Pesan igual.' }
 };
 
@@ -462,6 +464,11 @@ const VISTAS_GRAFICAS: Record<string, { capitan: VFila[]; ayudante: VFila[] }> =
 
 // Juegos de todo el equipo (sin capitán): una sola pantalla que ven todos, con el aspecto real del juego.
 const VISTAS_UNICAS: Record<string, VFila[]> = {
+  ubicaciones: [
+    { txt: '📍 Ubicaciones', titulo: true },
+    { txt: 'Cada jugador marca su punto en el mapa al empezar el turno.' },
+    { txt: 'Después, en cada ronda se cruzan dos puntos y se estima la distancia andando.' }
+  ],
   linea: [
     { txt: '🕰️ Línea de tiempo · Ronda 1 de 3', titulo: true },
     vfila(vcel('1', 'bg-amber-400 text-slate-950 font-black'), vcel('Descubrimiento de América', 'bg-slate-800 text-white'), vcel('▲▼', 'bg-slate-700 text-cyan-300')),
@@ -498,7 +505,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 @Component({
   selector: 'app-minijuegos-equipos',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, UbicacionesComponent],
   template: `
     <div class="w-full max-w-3xl mx-auto space-y-4" *ngIf="sala">
 
@@ -576,6 +583,12 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   </label>
                   <label class="flex flex-col gap-1 text-slate-300">Hasta
                     <input type="number" [min]="anioDesdeLineaBorrador" [max]="anioActualLinea" [(ngModel)]="anioHastaLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
+                  </label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'ubicaciones'" class="pl-6 grid grid-cols-2 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Rondas internas
+                    <select [(ngModel)]="ubicacionesRondasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
                   </label>
                 </div>
 
@@ -685,7 +698,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'dibujo') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'dibujo' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
@@ -1136,6 +1149,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 </svg>
               </div>
             </div>
+              <app-ubicaciones *ngSwitchCase="'ubicaciones'" modo="minijuego" [sala]="sala" [turno]="t" [currentName]="currentName" [isAdmin]="isAdmin"></app-ubicaciones>
               <div *ngSwitchCase="'palabras'" class="space-y-3">
               <div class="text-xs text-slate-400 text-center">Todos los equipos juegan a la vez. Ronda interna {{ palabrasP?.ronda }} de {{ palabrasP?.total }}.</div>
               <div class="flex justify-center gap-2 flex-wrap text-xs">
@@ -3838,10 +3852,15 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
     const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegos));
     if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';
+    if (elegidos.includes('ubicaciones')) {
+      await this.salaService.configurarUbicacionesMinijuego(this.sala.codigo, this.currentName || '', Number(this.ubicacionesRondasBorrador));
+    }
   }
 
   /** Rondas del minijuego que escribe el admin antes de empezar (null = sin tocar). */
   rondasMinijuegosBorrador: number | null = null;
+  /** Rondas internas de Ubicaciones dentro de Minijuegos. */
+  ubicacionesRondasBorrador = 3;
   /** Rondas a mostrar: lo que escribió el admin o, si no ha tocado nada, las rondas guardadas en la sala. */
   get rondasMinijuegos(): number {
     return this.rondasMinijuegosBorrador ?? this.sala?.rondasTotales ?? 5;
