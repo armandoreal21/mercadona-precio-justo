@@ -706,10 +706,13 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-400 w-14">Color</span>
                     <button *ngFor="let c of dibPaleta" (click)="dibElegirColor(c)" [style.background]="c" [class.ring-4]="dibColor === c" class="w-8 h-8 rounded-full border-2 border-white ring-cyan-400"></button>
+                    <button type="button" (click)="dibGrosorAbierto = !dibGrosorAbierto" class="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-700 border border-slate-500 text-white text-xs" title="Cambiar grosor del pincel">
+                      <span class="rounded-full bg-white inline-block" [style.width.px]="dibGrosor" [style.height.px]="dibGrosor"></span>
+                      {{ dibGrosorAbierto ? '▲' : '▼' }}
+                    </button>
                   </div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400 w-14">Grosor</span>
-                    <button *ngFor="let g of dibGrosores" (click)="dibElegirGrosor(g)" [class.ring-4]="dibGrosor === g" class="w-9 h-9 rounded-full bg-slate-700 border-2 border-white ring-cyan-400 flex items-center justify-center">
+                  <div *ngIf="dibGrosorAbierto" class="flex items-center gap-2 flex-wrap justify-end">
+                    <button *ngFor="let g of dibGrosores" (click)="dibElegirGrosor(g); dibGrosorAbierto = false" [class.ring-4]="dibGrosor === g" class="w-9 h-9 rounded-full bg-slate-700 border-2 border-white ring-cyan-400 flex items-center justify-center">
                       <span class="rounded-full bg-white" [style.width.px]="g" [style.height.px]="g"></span>
                     </button>
                   </div>
@@ -3839,6 +3842,8 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   /** Rondas del minijuego que elige el admin antes de empezar. */
   rondasMinijuegosBorrador = 5;
+  /** Desplegable de grosores del pincel en el popup de dibujo. */
+  dibGrosorAbierto = false;
   /** Dígitos de la respuesta de Símbolos en secuencia (uno por símbolo). */
   digitosRespuesta: number[] = [];
   digitoActivo = 0;
