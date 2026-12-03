@@ -528,75 +528,71 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
             <button type="button" (click)="toggleTodosJuegos()" class="text-xs text-cyan-300 hover:text-cyan-200 underline">
               {{ juegosMarcadosCount === todosLosJuegos.length ? 'Deseleccionar todo' : 'Seleccionar todo' }}
             </button>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
-              <label *ngFor="let j of todosLosJuegos" class="flex items-center gap-2 text-xs text-slate-200">
-                <input type="checkbox" [(ngModel)]="juegosMarcados[j]" class="accent-cyan-500" />
-                {{ nombreMinijuego[j] }}
-              </label>
+            <div class="flex flex-col gap-2">
+              <div *ngFor="let j of todosLosJuegos" class="rounded-xl border border-slate-700 bg-slate-950/60 p-2 space-y-2">
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-100 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="juegosMarcados[j]" class="accent-cyan-500 w-4 h-4" />
+                  {{ nombreMinijuego[j] }}
+                </label>
+
+                <div *ngIf="juegosMarcados[j] && j === 'mapa'" class="pl-6">
+                  <label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" [(ngModel)]="mostrarMetaBorrador" class="accent-cyan-500" />🗺️ En el mapa, los ayudantes ven la S y la G</label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'simon'" class="pl-6">
+                  <label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" [(ngModel)]="penalizacionSimonBorrador" class="accent-cyan-500" />Restar 5 segundos por error</label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'palabras'" class="pl-6 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Rondas internas
+                    <select [(ngModel)]="rondasPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Letras
+                    <select [(ngModel)]="numLetrasPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="8">8</option><option [ngValue]="10">10</option><option [ngValue]="12">12</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
+                    <select [(ngModel)]="tiempoPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Dificultad
+                    <select [(ngModel)]="dificultadPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select>
+                  </label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'subasta'" class="pl-6 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Rondas internas
+                    <select [(ngModel)]="rondasSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
+                    <select [(ngModel)]="tiempoSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Dificultad
+                    <select [(ngModel)]="dificultadSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select>
+                  </label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'linea'" class="pl-6 grid grid-cols-2 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Desde
+                    <input type="number" [max]="anioHastaLineaBorrador" [(ngModel)]="anioDesdeLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Hasta
+                    <input type="number" [min]="anioDesdeLineaBorrador" [max]="anioActualLinea" [(ngModel)]="anioHastaLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
+                  </label>
+                </div>
+
+                <div *ngIf="juegosMarcados[j] && j === 'precio'" class="pl-6 grid grid-cols-2 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Rondas internas
+                    <select [(ngModel)]="rondasPrecioBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
+                    <select [(ngModel)]="tiempoPrecioBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
+                  </label>
+                </div>
+              </div>
             </div>
             <div class="text-[11px] text-slate-500">Con 5 o más marcados no se repite ninguno. Con menos, alguno se repetirá.</div>
           </ng-container>
         </div>
 
-        <div *ngIf="isAdmin" class="flex items-center justify-between gap-2">
-          <label class="flex items-center gap-2 text-sm text-white"><input type="checkbox" [(ngModel)]="mostrarMetaBorrador" class="accent-cyan-500" />🗺️ En el mapa, los ayudantes ven la S y la G</label>
-        </div>
-        <div *ngIf="isAdmin" class="flex items-center gap-2 text-sm text-white">
-          <label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="penalizacionSimonBorrador" class="accent-cyan-500" />🔴 Simón dice: restar 5 segundos por error</label>
-        </div>
-        <div *ngIf="isAdmin" class="space-y-2">
-          <div class="text-sm text-white">🔤 La Palabra Más Larga: configuración</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <label class="flex flex-col gap-1 text-slate-300">Rondas internas
-              <select [(ngModel)]="rondasPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Letras
-              <select [(ngModel)]="numLetrasPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="8">8</option><option [ngValue]="10">10</option><option [ngValue]="12">12</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
-              <select [(ngModel)]="tiempoPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Dificultad
-              <select [(ngModel)]="dificultadPalabrasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select>
-            </label>
-          </div>
-        </div>
-        <div *ngIf="isAdmin" class="space-y-2">
-          <div class="text-sm text-white">🧠 La Subasta de Respuestas: configuración</div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-            <label class="flex flex-col gap-1 text-slate-300">Rondas internas
-              <select [(ngModel)]="rondasSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
-              <select [(ngModel)]="tiempoSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Dificultad
-              <select [(ngModel)]="dificultadSubastaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select>
-            </label>
-          </div>
-        </div>
-        <div *ngIf="isAdmin" class="space-y-2">
-          <div class="text-sm text-white">🕰️ Línea de tiempo: rango de años</div>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <label class="flex flex-col gap-1 text-slate-300">Desde
-              <input type="number" [max]="anioHastaLineaBorrador" [(ngModel)]="anioDesdeLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Hasta (por defecto, el año actual: {{ anioActualLinea }})
-              <input type="number" [min]="anioDesdeLineaBorrador" [max]="anioActualLinea" [(ngModel)]="anioHastaLineaBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white" />
-            </label>
-          </div>
-        </div>
-        <div *ngIf="isAdmin" class="space-y-2">
-          <div class="text-sm text-white">🛒 El Precio Justo: configuración</div>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <label class="flex flex-col gap-1 text-slate-300">Rondas internas
-              <select [(ngModel)]="rondasPrecioBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
-            </label>
-            <label class="flex flex-col gap-1 text-slate-300">Tiempo por ronda
-              <select [(ngModel)]="tiempoPrecioBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="30">30 s</option><option [ngValue]="45">45 s</option><option [ngValue]="60">60 s</option><option [ngValue]="90">90 s</option></select>
-            </label>
-          </div>
-        </div>
         <div *ngIf="isAdmin" class="flex items-center justify-between gap-2">
           <span class="text-sm text-white">⏱️ Segundos por turno</span>
           <input type="number" min="15" max="300" [(ngModel)]="segundosBorrador"
