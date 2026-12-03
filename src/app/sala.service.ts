@@ -3739,7 +3739,8 @@ export class SalaService {
         historial: [],
         puntos: {},
         ganadorJugador: null,
-        ganadorEquipoId: null
+        ganadorEquipoId: null,
+        parejasUsadas: []
       };
     }
     const est = sala.estadoUbicaciones;
@@ -3748,7 +3749,38 @@ export class SalaService {
     est.estimaciones = est.estimaciones || {};
     est.historial = est.historial || [];
     est.puntos = est.puntos || {};
+    est.parejasUsadas = est.parejasUsadas || [];
     return est;
+  }
+
+  /** Clave independiente del orden para una pareja de jugadores. */
+  private clavePareja(a: string, b: string): string {
+    return [a, b].sort().join('||');
+  }
+
+  /**
+   * Elige una pareja al azar que aún no haya salido en la partida. Solo cuando ya han salido
+   * todas las combinaciones posibles se reinicia la lista (única forma de repetir).
+   * Modifica 'usadas' in situ para que quede guardado en el estado.
+   */
+  private elegirParejaSinRepetir(lista: { jugador: string }[], usadas: string[]): { a: string; b: string } | null {
+    if (lista.length < 2) return null;
+    const todas: { a: string; b: string; clave: string }[] = [];
+    for (let x = 0; x < lista.length; x++) {
+      for (let y = x + 1; y < lista.length; y++) {
+        const a = lista[x].jugador;
+        const b = lista[y].jugador;
+        todas.push({ a, b, clave: this.clavePareja(a, b) });
+      }
+    }
+    let libres = todas.filter(p => !usadas.includes(p.clave));
+    if (libres.length === 0) {
+      usadas.length = 0;
+      libres = todas;
+    }
+    const elegida = libres[Math.floor(Math.random() * libres.length)];
+    usadas.push(elegida.clave);
+    return { a: elegida.a, b: elegida.b };
   }
 
   /** Un jugador añade su punto (coordenadas y descripción). Una sola vez, mientras se aportan puntos. */
@@ -3777,12 +3809,10 @@ export class SalaService {
       if (!esAdmin || (est.fase !== 'aportando' && est.fase !== 'revelacion')) return false;
       if (est.ronda >= est.totalRondas) return false;
       const lista = Object.values(est.ubicaciones);
-      if (lista.length < 2) return false;
-      const i = Math.floor(Math.random() * lista.length);
-      let j = Math.floor(Math.random() * (lista.length - 1));
-      if (j >= i) j += 1;
+      const par = this.elegirParejaSinRepetir(lista, est.parejasUsadas || []);
+      if (!par) return false;
       est.ronda += 1;
-      est.parejaActual = { jugadorA: lista[i].jugador, jugadorB: lista[j].jugador };
+      est.parejaActual = { jugadorA: par.a, jugadorB: par.b };
       est.estimaciones = {};
       est.resultado = null;
       est.fase = 'estimando';
@@ -3879,6 +3909,7 @@ export class SalaService {
     U.estimaciones = U.estimaciones || {};
     U.historial = U.historial || [];
     U.puntos = U.puntos || {};
+    U.parejasUsadas = U.parejasUsadas || [];
     return U;
   }
 
@@ -3891,7 +3922,7 @@ export class SalaService {
       ubicaciones: {
         fase: 'aportando', ronda: 0, totalRondas: Math.max(1, cfg.rondas || 3),
         ubicaciones: {}, parejaActual: null, estimaciones: {}, resultado: null,
-        historial: [], puntos: {}, ganadorJugador: null, ganadorEquipoId: null
+        historial: [], puntos: {}, ganadorJugador: null, ganadorEquipoId: null, parejasUsadas: []
       }
     } as any;
   }
@@ -3932,12 +3963,11 @@ export class SalaService {
   /** Elige dos puntos al azar y abre la ronda interna para estimar. */
   private elegirParejaUbicaciones(U: any): boolean {
     const lista: any[] = Object.values(U.ubicaciones || {});
-    if (lista.length < 2) return false;
-    const i = Math.floor(Math.random() * lista.length);
-    let j = Math.floor(Math.random() * (lista.length - 1));
-    if (j >= i) j += 1;
+    U.parejasUsadas = U.parejasUsadas || [];
+    const par = this.elegirParejaSinRepetir(lista, U.parejasUsadas);
+    if (!par) return false;
     U.ronda += 1;
-    U.parejaActual = { jugadorA: lista[i].jugador, jugadorB: lista[j].jugador };
+    U.parejaActual = { jugadorA: par.a, jugadorB: par.b };
     U.estimaciones = {};
     U.resultado = null;
     U.fase = 'estimando';

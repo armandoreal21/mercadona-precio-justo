@@ -10,7 +10,7 @@ import { Coordenada, distanciaAPieM, parsearCoordenada } from './ubicaciones.log
  * modo 'sala': juego independiente (estado en sala.estadoUbicaciones).
  * modo 'minijuego': una ronda dentro de Minijuegos por equipos (estado en el turno).
  *
- * El punto se elige con un pin fijo en el centro del mapa (se mueve el mapa y se pulsa "Usar este punto").
+ * El punto se elige con un pin fijo en el centro del mapa (se mueve el mapa y se pulsa "Usar este lugar").
  * Los pines de los puntos y el pin central los dibuja Angular, no Leaflet.
  */
 @Component({
@@ -80,105 +80,147 @@ import { Coordenada, distanciaAPieM, parsearCoordenada } from './ubicaciones.log
 
         <!-- APORTANDO: cada jugador elige su punto -->
         <ng-container *ngIf="!est || est.fase === 'aportando'">
-          <div class="text-xs text-slate-400 text-center">
-            Mueve el mapa hasta que el pin esté sobre el lugar y pulsa "Usar este punto". Luego se cruzan dos puntos al azar y los demás estiman cuántos metros hay andando entre ellos.
+          <div class="text-center space-y-1">
+            <div class="text-[11px] uppercase tracking-wider text-cyan-300">Tu punto</div>
+            <div class="text-xs text-slate-400">
+              Elige un lugar real y dile a los demás qué es. Luego se cruzan dos puntos al azar y todos estiman cuántos metros hay andando entre ellos.
+            </div>
           </div>
 
-          <div *ngIf="currentName && !yaAporto" class="mt-3 space-y-2" [ngClass]="ampliado ? 'fixed inset-0 z-[70] bg-slate-900 p-3 flex flex-col gap-2 overflow-y-auto' : ''">
-            <div class="flex gap-2">
-              <input [(ngModel)]="busqueda" (keyup.enter)="buscarLugar()" placeholder="Buscar lugar (ej: Puerta del Sol, Madrid)"
-                     class="flex-1 min-w-0 bg-slate-700 rounded px-3 py-2 text-white text-sm" />
-              <button (click)="buscarLugar()" [disabled]="buscando"
-                      class="shrink-0 bg-slate-700 hover:bg-slate-600 disabled:opacity-60 text-white font-bold px-3 py-2 rounded text-sm">
-                {{ buscando ? '…' : 'Buscar' }}
-              </button>
-            </div>
-            <div *ngIf="resultados.length > 0" class="space-y-1">
-              <button *ngFor="let r of resultados" (click)="elegirResultado(r)"
-                      class="w-full text-left text-xs bg-slate-800 hover:bg-slate-700 rounded px-2 py-1 text-slate-200">
-                {{ r.nombre }}
-              </button>
-            </div>
+          <!-- Ya has añadido tu punto -->
+          <div *ngIf="yaAporto" class="mt-4 rounded-xl bg-emerald-900/30 border border-emerald-600/40 px-4 py-3 text-center">
+            <div class="text-sm font-semibold text-emerald-300">✓ Ya has añadido tu punto</div>
+            <div class="text-xs text-slate-300 mt-1" *ngIf="miPunto as mp">{{ mp.descripcion }}</div>
+          </div>
 
-            <div class="text-[11px] text-slate-400">Centro del mapa: {{ centroTexto }}</div>
+          <!-- Formulario para elegir el punto -->
+          <div *ngIf="currentName && !yaAporto" class="mt-4 space-y-3" [ngClass]="ampliado ? 'fixed inset-0 z-[70] bg-slate-900 p-3 flex flex-col gap-3 overflow-y-auto' : ''">
 
-            <div class="relative w-full rounded-xl border border-slate-600 overflow-hidden"
-                 [ngClass]="ampliado ? 'flex-1 min-h-[55vh]' : 'h-64'">
-              <div #mapaEl class="mapa-ubicacion w-full h-full"></div>
-              <div class="pin-centro">📍</div>
-              <div class="absolute right-2 top-2 z-[1000] flex flex-col gap-1">
-                <button type="button" (click)="ampliado = !ampliado" title="Ampliar o reducir"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-base">{{ ampliado ? '✕' : '⤢' }}</button>
-                <button type="button" (click)="zoomMas()" title="Acercar"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-lg">+</button>
-                <button type="button" (click)="zoomMenos()" title="Alejar"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-lg">−</button>
+            <!-- Paso 1: lugar -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-white">1 · Elige el lugar</div>
+              <div class="flex gap-2">
+                <input [(ngModel)]="busqueda" (keyup.enter)="buscarLugar()" placeholder="Buscar un lugar (ej: Puerta del Sol)"
+                       class="flex-1 min-w-0 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm" />
+                <button (click)="buscarLugar()" [disabled]="buscando"
+                        class="shrink-0 bg-slate-700 hover:bg-slate-600 disabled:opacity-60 text-white font-bold px-4 py-2 rounded-lg text-sm">
+                  {{ buscando ? 'Buscando…' : 'Buscar' }}
+                </button>
               </div>
-              <div *ngFor="let p of puntosMapa" class="punto-mapa" [class.oculto]="ocultarPuntos"
-                   [style.left.px]="p.x" [style.top.px]="p.y" [title]="p.jugador + ': ' + p.descripcion">
-                📍<span class="etiqueta-punto">{{ p.jugador }}</span>
+              <div *ngIf="resultados.length > 0" class="space-y-1">
+                <button *ngFor="let r of resultados" (click)="elegirResultado(r)"
+                        class="w-full text-left text-xs bg-slate-800 hover:bg-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                  {{ r.nombre }}
+                </button>
+              </div>
+
+              <div class="relative w-full rounded-xl border border-slate-600 overflow-hidden"
+                   [ngClass]="ampliado ? 'flex-1 min-h-[55vh]' : 'h-64'">
+                <div #mapaEl class="mapa-ubicacion absolute inset-0"></div>
+                <div class="pin-centro">📍</div>
+                <div class="absolute right-2 top-2 z-[1000] flex flex-col gap-1">
+                  <button type="button" (click)="alternarAmpliado()" [title]="ampliado ? 'Reducir mapa' : 'Ampliar mapa'"
+                          class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-base">{{ ampliado ? '✕' : '⤢' }}</button>
+                  <button type="button" (click)="zoomMas()" title="Acercar"
+                          class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-lg">+</button>
+                  <button type="button" (click)="zoomMenos()" title="Alejar"
+                          class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-lg">−</button>
+                </div>
+                <div *ngFor="let p of puntosMapa" class="punto-mapa" [class.oculto]="ocultarPuntos"
+                     [style.left.px]="p.x" [style.top.px]="p.y" [title]="p.jugador + ': ' + p.descripcion">
+                  📍<span class="etiqueta-punto">{{ p.jugador }}</span>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-500 text-center">Mueve el mapa para colocar el pin sobre el lugar</div>
+
+              <div class="flex items-center gap-2 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2">
+                <span class="text-base">{{ coordElegida ? '📍' : '○' }}</span>
+                <div class="flex-1 min-w-0">
+                  <div class="text-[11px] text-slate-400">Lugar elegido</div>
+                  <div class="text-xs text-white font-mono truncate">{{ coordElegida ? textoCoordenadasElegidas : 'Ninguno todavía' }}</div>
+                </div>
+                <button type="button" (click)="usarCentro()"
+                        class="shrink-0 bg-cyan-400 hover:bg-cyan-300 text-slate-900 font-bold px-3 py-2 rounded-lg text-xs">
+                  Usar este lugar
+                </button>
+              </div>
+
+              <details class="text-xs text-slate-400">
+                <summary class="cursor-pointer hover:text-slate-200">Pegar coordenadas de Google Maps</summary>
+                <input [(ngModel)]="textoCoord" (change)="aplicarTexto()" placeholder="40.4168, -3.7038"
+                       class="mt-2 w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm" />
+              </details>
+            </div>
+
+            <!-- Paso 2: descripción -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-white">2 · Di qué es</div>
+              <input [(ngModel)]="descripcion" (input)="guardarBorrador()" maxlength="120" placeholder="Ej: Estatua de Colón"
+                     class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm" />
+              <div class="flex justify-between text-[11px]">
+                <span [ngClass]="coordElegida ? 'text-emerald-300' : 'text-slate-500'">{{ coordElegida ? '✓' : '○' }} Lugar elegido</span>
+                <span [ngClass]="descripcionValida ? 'text-emerald-300' : 'text-slate-500'">{{ descripcionValida ? '✓' : '○' }} Descripción (mín. 3 letras)</span>
               </div>
             </div>
 
-            <button type="button" (click)="usarCentro()"
-                    class="w-full bg-cyan-400 hover:bg-cyan-300 text-slate-900 font-bold py-2 rounded text-sm">
-              📍 Usar este punto
+            <!-- Aviso de error, encima del botón -->
+            <div *ngIf="errorMsg" class="rounded-lg bg-rose-900/40 border border-rose-600/50 px-3 py-2 text-xs text-rose-200">
+              {{ errorMsg }}
+            </div>
+
+            <button (click)="aportar()" [disabled]="!puntoListo"
+                    class="w-full bg-cyan-400 hover:bg-cyan-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-900 font-black py-3 rounded-lg text-sm transition">
+              Añadir mi punto
             </button>
-
-            <div class="flex flex-col sm:flex-row sm:items-center sm:gap-3">
-              <input [(ngModel)]="descripcion" (input)="guardarBorrador()" maxlength="120" placeholder="Qué es (ej: Estatua de Colón)"
-                     class="w-full sm:flex-1 text-center bg-slate-700 rounded px-3 py-2 text-white font-bold" />
-              <button (click)="aportar()"
-                      class="mt-3 sm:mt-0 sm:ml-2 w-full sm:w-auto bg-cyan-400 text-slate-900 font-bold px-4 py-2 rounded text-sm hover:bg-cyan-300 transition">
-                Añadir
-              </button>
-            </div>
-            <input [(ngModel)]="textoCoord" (change)="aplicarTexto()" placeholder="O pega coordenadas: 40.4168, -3.7038"
-                   class="w-full text-center bg-slate-700 rounded px-3 py-2 text-white text-sm" />
-            <div *ngIf="errorMsg" class="text-rose-300 text-xs text-center">{{ errorMsg }}</div>
           </div>
+        </ng-container>
 
-          <div *ngIf="yaAporto" class="mt-3 text-xs text-emerald-400 text-center font-semibold">✓ Ya has añadido tu punto</div>
-
-          <!-- Mapa de resumen con todos los puntos -->
-          <div *ngIf="!(currentName && !yaAporto) && listaAportes.length > 0" class="mt-3 space-y-1">
-            <div class="relative w-full rounded-xl border border-slate-600 overflow-hidden"
-                 [ngClass]="ampliadoResumen ? 'fixed inset-0 z-[70] rounded-none border-0' : 'h-64'">
-              <div #mapaResumen class="mapa-ubicacion w-full h-full"></div>
-              <div class="absolute right-2 top-2 z-[1000] flex flex-col gap-1">
-                <button type="button" (click)="ampliadoResumen = !ampliadoResumen" title="Ampliar o reducir"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-base">{{ ampliadoResumen ? '✕' : '⤢' }}</button>
-                <button type="button" (click)="zoomMasResumen()" title="Acercar"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-lg">+</button>
-                <button type="button" (click)="zoomMenosResumen()" title="Alejar"
-                        class="w-9 h-9 rounded bg-slate-900/85 border border-slate-500 text-white font-black text-lg">−</button>
-              </div>
-              <div *ngFor="let p of puntosResumen" class="punto-mapa" [class.oculto]="ocultarPuntosResumen"
-                   [style.left.px]="p.x" [style.top.px]="p.y">
-                📍<span class="etiqueta-punto">{{ p.jugador }}</span>
-              </div>
+        <!-- Mapa de resumen con todos los puntos -->
+        <div *ngIf="!(currentName && !yaAporto) && listaAportes.length > 0 && (!est || est.fase === 'aportando')" class="mt-4 space-y-2">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Puntos de la partida</div>
+          <div class="relative w-full rounded-xl border border-slate-600 overflow-hidden"
+               [ngClass]="ampliadoResumen ? 'fixed inset-0 z-[70] rounded-none border-0' : 'h-64'">
+            <div #mapaResumen class="mapa-ubicacion absolute inset-0"></div>
+            <div class="absolute right-2 top-2 z-[1000] flex flex-col gap-1">
+              <button type="button" (click)="alternarAmpliadoResumen()" title="Ampliar o reducir"
+                      class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-base">{{ ampliadoResumen ? '✕' : '⤢' }}</button>
+              <button type="button" (click)="zoomMasResumen()" title="Acercar"
+                      class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-lg">+</button>
+              <button type="button" (click)="zoomMenosResumen()" title="Alejar"
+                      class="w-9 h-9 rounded-lg bg-slate-900/85 border border-slate-500 text-white font-black text-lg">−</button>
+            </div>
+            <div *ngFor="let p of puntosResumen" class="punto-mapa" [class.oculto]="ocultarPuntosResumen"
+                 [style.left.px]="p.x" [style.top.px]="p.y">
+              📍<span class="etiqueta-punto">{{ p.jugador }}</span>
             </div>
           </div>
+        </div>
 
-          <div *ngIf="pendientes.length > 0" class="mt-2 text-xs text-amber-300 text-center">
-            Faltan por añadir: {{ pendientes.join(', ') }}
+        <!-- Quién ha puesto punto y quién falta -->
+        <div *ngIf="!est || est.fase === 'aportando'" class="mt-4 space-y-2">
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>Puntos añadidos</span>
+            <span>{{ listaAportes.length }}/{{ sala.jugadores.length }}</span>
           </div>
-          <div *ngIf="listaAportes.length > 0" class="mt-2 space-y-1">
-            <div *ngFor="let u of listaAportes" class="flex justify-between gap-2 text-xs bg-slate-900 p-2 rounded">
+          <div *ngIf="listaAportes.length > 0" class="space-y-1 max-h-48 overflow-y-auto pr-1">
+            <div *ngFor="let u of listaAportes" class="flex justify-between items-center gap-2 bg-slate-800 rounded-lg px-3 py-2 text-xs">
               <span class="font-bold text-white whitespace-nowrap">📍 {{ u.jugador }}</span>
               <span class="text-slate-300 truncate">{{ u.descripcion }}</span>
             </div>
           </div>
-
-          <div *ngIf="isAdmin" class="w-full mt-4 p-4 bg-slate-900 rounded-xl border border-slate-700">
-            <div class="text-sm text-slate-300 font-semibold mb-2">Opciones de la partida (Admin)</div>
-            <button (click)="empezarRondas()" [disabled]="listaAportes.length < 2"
-                    class="w-full px-4 py-2 bg-yellow-400 text-purple-900 rounded-lg font-bold transition-all hover:bg-yellow-300 disabled:opacity-60">
-              ▶ Empezar rondas
-            </button>
-            <div *ngIf="listaAportes.length < 2" class="text-[11px] text-slate-500 text-center mt-2">Hacen falta al menos 2 puntos.</div>
+          <div *ngIf="pendientes.length > 0" class="text-xs text-amber-300">
+            Falta: {{ pendientes.join(', ') }}
           </div>
-        </ng-container>
+        </div>
+
+        <div *ngIf="isAdmin && (!est || est.fase === 'aportando')" class="w-full mt-4 p-4 bg-slate-900 rounded-xl border border-slate-700">
+          <div class="text-sm text-slate-300 font-semibold mb-2">Opciones de la partida (Admin)</div>
+          <button (click)="empezarRondas()" [disabled]="listaAportes.length < 2"
+                  class="w-full px-4 py-2 bg-yellow-400 text-purple-900 rounded-lg font-bold transition-all hover:bg-yellow-300 disabled:opacity-60">
+            ▶ Empezar rondas
+          </button>
+          <div *ngIf="listaAportes.length < 2" class="text-[11px] text-slate-500 text-center mt-2">Hacen falta al menos 2 puntos.</div>
+        </div>
 
         <!-- ESTIMANDO: se muestran los dos puntos y se estima la distancia -->
         <ng-container *ngIf="est?.fase === 'estimando' && pareja as p">
@@ -206,7 +248,7 @@ import { Coordenada, distanciaAPieM, parsearCoordenada } from './ubicaciones.log
               </button>
             </div>
             <div *ngIf="yaEstime" class="mt-2 text-xs text-emerald-400 text-center font-semibold">✓ Estimación enviada</div>
-            <div *ngIf="errorMsg" class="mt-2 text-rose-300 text-xs text-center">{{ errorMsg }}</div>
+            <div *ngIf="errorMsg" class="mt-2 rounded-lg bg-rose-900/40 border border-rose-600/50 px-3 py-2 text-xs text-rose-200">{{ errorMsg }}</div>
           </div>
 
           <div *ngIf="isAdmin" class="w-full mt-6 p-4 bg-slate-900 rounded-xl border border-slate-700">
@@ -396,6 +438,11 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
     return !!this.est && !!this.clave && !!this.est.ubicaciones?.[this.clave];
   }
 
+  /** Mi punto ya añadido (para mostrarlo en la tarjeta de "ya has añadido"). */
+  get miPunto(): UbicacionAportada | null {
+    return this.yaAporto ? this.est.ubicaciones[this.clave] : null;
+  }
+
   get listaAportes(): UbicacionAportada[] {
     return Object.values(this.est?.ubicaciones || {}) as UbicacionAportada[];
   }
@@ -410,6 +457,19 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
 
   get yaEstime(): boolean {
     return !!this.est && !!this.clave && this.est.estimaciones?.[this.clave] !== undefined;
+  }
+
+  /** Lugar y descripción válidos: se puede añadir el punto. */
+  get descripcionValida(): boolean {
+    return this.descripcion.trim().length >= 3;
+  }
+
+  get puntoListo(): boolean {
+    return !!this.coordElegida && this.descripcionValida;
+  }
+
+  get textoCoordenadasElegidas(): string {
+    return this.coordElegida ? `${this.coordElegida.lat.toFixed(5)}, ${this.coordElegida.lng.toFixed(5)}` : '';
   }
 
   /** Jugadores de la sala que todavía no han añadido su punto. */
@@ -620,6 +680,18 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
     });
   }
 
+  /** Amplía o reduce el mapa de elección y lo redibuja al nuevo tamaño. */
+  alternarAmpliado(): void {
+    this.ampliado = !this.ampliado;
+    [0, 120, 400].forEach(ms => setTimeout(() => this.redibujarMapa(), ms));
+  }
+
+  /** Amplía o reduce el mapa de resumen y lo redibuja al nuevo tamaño. */
+  alternarAmpliadoResumen(): void {
+    this.ampliadoResumen = !this.ampliadoResumen;
+    [0, 120, 400].forEach(ms => setTimeout(() => this.redibujarResumen(), ms));
+  }
+
   zoomMasResumen(): void {
     if (this.mapaResumen) this.mapaResumen.zoomIn();
   }
@@ -687,7 +759,7 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
     }
   }
 
-  /** Pulsa "Usar este punto": el punto elegido es el centro del mapa (donde está el pin). */
+  /** Pulsa "Usar este lugar": el punto elegido es el centro del mapa (donde está el pin). */
   usarCentro(): void {
     if (!this.centro) return;
     this.coordElegida = { lat: this.centro.lat, lng: this.centro.lng };
@@ -709,11 +781,11 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
   async aportar(): Promise<void> {
     this.errorMsg = null;
     if (!this.currentName || !this.coordElegida) {
-      this.errorMsg = 'Mueve el mapa hasta el lugar y pulsa "Usar este punto".';
+      this.errorMsg = 'Primero elige el lugar: mueve el mapa y pulsa "Usar este lugar".';
       return;
     }
-    if (this.descripcion.trim().length < 3) {
-      this.errorMsg = 'Escribe qué es el punto (mínimo 3 letras).';
+    if (!this.descripcionValida) {
+      this.errorMsg = 'Escribe qué es el lugar (mínimo 3 letras).';
       return;
     }
     const { lat, lng } = this.coordElegida;
@@ -721,7 +793,7 @@ export class UbicacionesComponent implements OnChanges, OnDestroy {
       ? await this.salaService.aportarUbicacionMinijuego(this.sala.codigo, this.currentName, lat, lng, this.descripcion)
       : await this.salaService.aportarUbicacion(this.sala.codigo, this.currentName, lat, lng, this.descripcion);
     if (!ok) {
-      this.errorMsg = 'No se pudo añadir el punto.';
+      this.errorMsg = 'No se pudo añadir el punto. Revisa la conexión e inténtalo de nuevo.';
       return;
     }
     try { sessionStorage.removeItem(this.claveBorrador()); } catch (e) { /* sin almacenamiento */ }

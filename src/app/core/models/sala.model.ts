@@ -255,6 +255,7 @@ export interface EstadoUbicaciones {
   puntos: Record<string, number>;                  // clave: claveJugador(nombre)
   ganadorJugador: string | null;
   ganadorEquipoId: string | null;
+  parejasUsadas?: string[];                        // claves 'nombreA||nombreB' (ordenadas) ya enfrentadas en la partida
 }
 
 export interface Sala {
