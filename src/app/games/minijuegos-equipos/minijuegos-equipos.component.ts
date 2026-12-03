@@ -690,18 +690,18 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
               <div *ngIf="!dibValidando" class="text-center text-base font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
-              <div *ngIf="esCapitan && !dibValidando" class="text-center text-white font-black">Dibuja: "{{ dibPanel?.texto }}"</div>
+              <div *ngIf="esCapitan && !dibValidando" class="text-center bg-amber-400 text-slate-950 font-black text-2xl rounded-xl py-3 px-2 shadow-lg">{{ dibPanel?.texto }}</div>
               <svg *ngIf="!dibValidando" viewBox="0 0 400 500" class="w-full h-auto bg-white rounded-xl touch-none" [class.cursor-crosshair]="esCapitan && !dibValidando" (pointerdown)="dibInicio($event)" (pointermove)="dibMover($event)" (pointerup)="dibFin()" (pointercancel)="dibFin()">
                 <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr.p" [attr.stroke]="tr.c" [attr.stroke-width]="tr.g" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
                 <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" [attr.stroke]="dibColor" [attr.stroke-width]="dibGrosor" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <button *ngIf="esCapitan && !dibValidando" (click)="dibAbrirAmpliado()" class="w-full bg-slate-700 text-white font-black py-2 rounded-lg text-xs">⤢ Ampliar lienzo</button>
+              <button *ngIf="esCapitan && !dibValidando" (click)="dibAbrirAmpliado()" class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">🖌️ Dibujar en pantalla completa</button>
               <div *ngIf="dibAmpliado && !dibValidando" class="fixed inset-0 z-[70] bg-slate-900 flex flex-col p-3 gap-3 overflow-auto">
                 <div class="flex items-center justify-between gap-2">
                   <div class="text-sm font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
                   <button (click)="dibCerrarAmpliado()" class="bg-emerald-500 text-slate-950 font-black px-3 py-2 rounded-lg text-xs">✕ Cerrar</button>
                 </div>
-                <div class="text-sm text-white text-center">Dibuja: "{{ dibPanel?.texto }}"</div>
+                <div class="text-center bg-amber-400 text-slate-950 font-black text-lg rounded-xl py-2 px-2 shadow-lg">{{ dibPanel?.texto }}</div>
                 <div class="space-y-2">
                   <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-400 w-14">Color</span>
@@ -723,11 +723,6 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   <polyline *ngFor="let tr of dibTrazos" [attr.points]="tr.p" [attr.stroke]="tr.c" [attr.stroke-width]="tr.g" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
                   <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" [attr.stroke]="dibColor" [attr.stroke-width]="dibGrosor" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
-              </div>
-              <div *ngIf="esCapitan && !dibValidando" class="flex flex-wrap items-center justify-center gap-2">
-                <button *ngFor="let g of dibGrosores" (click)="dibElegirGrosor(g)" [class.ring-4]="dibGrosor === g" class="w-9 h-9 rounded-full bg-slate-700 border-2 border-white ring-cyan-400 flex items-center justify-center">
-                  <span class="rounded-full bg-white" [style.width.px]="g" [style.height.px]="g"></span>
-                </button>
               </div>
               <div *ngIf="esCapitan && !dibValidando" class="grid grid-cols-2 gap-2">
                 <button (click)="dibLimpiar()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">🧹 Borrar dibujo</button>
