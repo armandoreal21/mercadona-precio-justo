@@ -3629,6 +3629,30 @@ export class SalaService {
     this.abrirTurnoMinijuego(sala, est, est.equiposOrden[(est.ronda - 1) % est.equiposOrden.length]);
   }
 
+  /** Admin: fija el número de rondas del minijuego ya iniciado. Mantiene la ronda en curso y completa o recorta las siguientes. */
+  async ajustarRondasMinijuegos(codigo: string, usuario: string, rondas: number): Promise<boolean> {
+    const total = Math.min(20, Math.max(1, Math.round(Number(rondas) || 5)));
+    return this.mutarSala(codigo, (sala) => {
+      const est = this.asegurarEstadoMinijuegos(sala);
+      const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
+      if (!esAdmin || est.fase === 'terminado') return false;
+      const actuales: TipoMinijuego[] = est.tiposRonda || [];
+      if (actuales.length === 0 || total < est.ronda) return false;
+      const pool = [...new Set(actuales)];
+      const lista: TipoMinijuego[] = actuales.slice(0, total);
+      while (lista.length < total) {
+        const sinUsar = pool.filter(t => !lista.includes(t));
+        const fuentes = sinUsar.length ? sinUsar : pool;
+        lista.push(fuentes[Math.floor(Math.random() * fuentes.length)]);
+      }
+      est.tiposRonda = lista;
+      est.totalRondas = total;
+      sala.rondasTotales = total;
+      sala.updatedAt = Date.now();
+      return true;
+    });
+  }
+
   /** Reinicia los minijuegos conservando los juegos elegidos y la configuración (no los capitanes). */
   async reiniciarMinijuegos(codigo: string): Promise<boolean> {
     const upCode = (codigo || '').toUpperCase();

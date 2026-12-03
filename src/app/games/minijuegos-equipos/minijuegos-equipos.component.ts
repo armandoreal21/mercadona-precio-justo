@@ -602,6 +602,11 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
           <input type="number" min="15" max="300" [(ngModel)]="segundosBorrador"
                  class="w-24 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-white text-sm text-center" />
         </div>
+        <div *ngIf="isAdmin" class="flex items-center justify-between gap-2">
+          <span class="text-sm text-white">🔁 Rondas del minijuego</span>
+          <input type="number" min="1" max="20" [(ngModel)]="rondasMinijuegosBorrador"
+                 class="w-24 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-white text-sm text-center" />
+        </div>
 
         <div *ngIf="isAdmin" class="text-center">
           <button (click)="iniciar()"
@@ -3836,9 +3841,13 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
       return;
     }
     const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo);
-    if (!ok) this.error = 'No se pudo iniciar la partida. Revisa los capitanes.';
+    if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
+    const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegosBorrador));
+    if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';
   }
 
+  /** Rondas del minijuego que elige el admin antes de empezar. */
+  rondasMinijuegosBorrador = 5;
   /** Dígitos de la respuesta de Símbolos en secuencia (uno por símbolo). */
   digitosRespuesta: number[] = [];
   digitoActivo = 0;
