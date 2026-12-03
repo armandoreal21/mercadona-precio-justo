@@ -230,6 +230,7 @@ export interface UbicacionAportada {
 export interface EstimacionUbicacion {
   nombre: string;
   metros: number;
+  puntos?: number;
 }
 
 export interface RondaUbicaciones {

@@ -3704,6 +3704,28 @@ export class SalaService {
   // estima cuántos metros hay andando. Gana la estimación más cercana.
   // ====================================================================
 
+  /** Puntuación como en El Precio Justo: 10, 7 y 5 para los tres más cercanos, 3 para el resto y +5 si se acierta exacto. Empates: misma base. */
+  private puntuarUbicaciones(lista: EstimacionUbicacion[], real: number): { nombre: string; metros: number; delta: number; puntos: number }[] {
+    const ordenada = lista
+      .map(e => ({ nombre: e.nombre, metros: e.metros, delta: Math.abs(e.metros - real) }))
+      .sort((a, b) => a.delta - b.delta);
+    const base = [10, 7, 5];
+    const salida: { nombre: string; metros: number; delta: number; puntos: number }[] = [];
+    let idx = 0;
+    while (idx < ordenada.length) {
+      const d = ordenada[idx].delta;
+      let j = idx + 1;
+      while (j < ordenada.length && ordenada[j].delta === d) j++;
+      const pBase = idx < base.length ? base[idx] : 3;
+      for (let k = idx; k < j; k++) {
+        const exacto = ordenada[k].delta === 0 ? 5 : 0;
+        salida.push({ ...ordenada[k], puntos: pBase + exacto });
+      }
+      idx = j;
+    }
+    return salida;
+  }
+
   private asegurarEstadoUbicaciones(sala: Sala): EstadoUbicaciones {
     if (!sala.estadoUbicaciones) {
       sala.estadoUbicaciones = {
@@ -3793,16 +3815,15 @@ export class SalaService {
       if (!esAdmin || est.fase !== 'estimando' || !est.parejaActual) return false;
       const p = est.parejaActual;
       const nombreDe = (clave: string): string => sala.jugadores.find(j => this.claveJugador(j.nombre) === clave)?.nombre ?? clave;
-      const lista: EstimacionUbicacion[] = Object.entries(est.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
+      const base: EstimacionUbicacion[] = Object.entries(est.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
       const real = Math.round(metrosReales);
-      let ganadores: string[] = [];
-      if (lista.length > 0) {
-        const mejor = Math.min(...lista.map(e => Math.abs(e.metros - real)));
-        ganadores = lista.filter(e => Math.abs(e.metros - real) === mejor).map(e => e.nombre);
-      }
-      ganadores.forEach(n => {
-        const c = this.claveJugador(n);
-        est.puntos[c] = (est.puntos[c] || 0) + 1;
+      const puntuadas = this.puntuarUbicaciones(base, real);
+      const lista: EstimacionUbicacion[] = puntuadas.map(e => ({ nombre: e.nombre, metros: e.metros, puntos: e.puntos }));
+      const mejor = puntuadas.length > 0 ? Math.min(...puntuadas.map(e => e.delta)) : 0;
+      const ganadores: string[] = puntuadas.filter(e => e.delta === mejor).map(e => e.nombre);
+      puntuadas.forEach(e => {
+        const c = this.claveJugador(e.nombre);
+        est.puntos[c] = (est.puntos[c] || 0) + e.puntos;
       });
       const ronda: RondaUbicaciones = {
         ronda: est.ronda,
@@ -3962,16 +3983,15 @@ export class SalaService {
       if (!U || !esAdmin || U.fase !== 'estimando' || !U.parejaActual) return false;
       const p = U.parejaActual;
       const nombreDe = (clave: string): string => sala.jugadores.find(j => this.claveJugador(j.nombre) === clave)?.nombre ?? clave;
-      const lista: EstimacionUbicacion[] = Object.entries(U.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
+      const base: EstimacionUbicacion[] = Object.entries(U.estimaciones).map(([clave, metros]) => ({ nombre: nombreDe(clave), metros: Number(metros) }));
       const real = Math.round(metrosReales);
-      let ganadores: string[] = [];
-      if (lista.length > 0) {
-        const mejor = Math.min(...lista.map(e => Math.abs(e.metros - real)));
-        ganadores = lista.filter(e => Math.abs(e.metros - real) === mejor).map(e => e.nombre);
-      }
-      ganadores.forEach(n => {
-        const c = this.claveJugador(n);
-        U.puntos[c] = (U.puntos[c] || 0) + 1;
+      const puntuadas = this.puntuarUbicaciones(base, real);
+      const lista: EstimacionUbicacion[] = puntuadas.map(e => ({ nombre: e.nombre, metros: e.metros, puntos: e.puntos }));
+      const mejor = puntuadas.length > 0 ? Math.min(...puntuadas.map(e => e.delta)) : 0;
+      const ganadores: string[] = puntuadas.filter(e => e.delta === mejor).map(e => e.nombre);
+      puntuadas.forEach(e => {
+        const c = this.claveJugador(e.nombre);
+        U.puntos[c] = (U.puntos[c] || 0) + e.puntos;
       });
       U.historial.push({ ronda: U.ronda, jugadorA: p.jugadorA, jugadorB: p.jugadorB, metrosReales: real, fuente, ganadores, estimaciones: lista });
       U.resultado = { metrosReales: real, fuente, ganadores };
