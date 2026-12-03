@@ -696,9 +696,10 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 <polyline *ngIf="dibActual.length > 1" [attr.points]="dibActualStr" [attr.stroke]="dibColor" [attr.stroke-width]="dibGrosor" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
               <button *ngIf="esCapitan && !dibValidando" (click)="dibAbrirAmpliado()" class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">🖌️ Dibujar en pantalla completa</button>
+              <ng-container *ngIf="comprobarAperturaDibujo()"></ng-container>
               <div *ngIf="dibAmpliado && !dibValidando" class="fixed inset-0 z-[70] bg-slate-900 flex flex-col p-3 gap-3 overflow-auto">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="text-sm font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
+                  <div class="flex items-center gap-3"><span class="text-sm font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</span><span class="font-mono text-sm font-black" [class.text-cyan-300]="segundosRestantes > 10" [class.text-rose-400]="segundosRestantes <= 10">⏱️ {{ formatear(segundosRestantes) }}</span></div>
                   <button (click)="dibCerrarAmpliado()" class="bg-emerald-500 text-slate-950 font-black px-3 py-2 rounded-lg text-xs">✕ Cerrar</button>
                 </div>
                 <div class="text-center bg-amber-400 text-slate-950 font-black text-lg rounded-xl py-2 px-2 shadow-lg">{{ dibPanel?.texto }}</div>
@@ -737,7 +738,6 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
               <div *ngIf="dibValidando" class="bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-2">
                 <div class="text-xs text-slate-300 text-center">{{ dibPuedeValidar ? 'Valida: marca solo los aciertos que el equipo hizo de verdad.' : 'El capitán del otro equipo está validando los aciertos.' }}</div>
                 <div class="text-xs text-center font-black text-emerald-300">Se sumarán {{ dibPuntosAValidar }} acierto(s) = {{ dibPuntosAValidar }} punto(s)</div>
-                <div class="text-[10px] text-slate-500 text-center">[diagnóstico dibujo] validado: {{ dibValidado ? 'sí' : 'no' }} · frases: {{ dibReclamadas.length }}</div>
                 <label *ngFor="let r of dibReclamadas; let i = index" class="flex items-center gap-2 text-sm text-white">
                   <input type="checkbox" [disabled]="!dibPuedeValidar" [checked]="r.valida ?? r.acertada" (change)="dibMarcar(i, $any($event.target).checked)" />
                   {{ r.texto }} <span class="text-xs text-amber-300">({{ r.categoria }})</span> <span class="text-xs" [class.text-emerald-400]="r.acertada" [class.text-slate-500]="!r.acertada">{{ r.acertada ? 'adivinada' : 'no adivinada' }}</span>
@@ -3844,6 +3844,23 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   rondasMinijuegosBorrador = 5;
   /** Desplegable de grosores del pincel en el popup de dibujo. */
   dibGrosorAbierto = false;
+  /** Turno de dibujo para el que ya se ha abierto el popup automáticamente. */
+  private dibAutoTurnoId: string | null = null;
+
+  /** Al empezar el turno de Dibújalo, el capitán recibe el popup de pantalla completa (una vez por turno). Se llama desde la plantilla; siempre devuelve false. */
+  comprobarAperturaDibujo(): boolean {
+    const t: any = this.est?.turno;
+    if (!t || t.tipo !== 'dibujo' || !t.iniciado || !this.esCapitan) {
+      this.dibAutoTurnoId = null;
+      return false;
+    }
+    const id = `${t.ronda}|${t.inicioMs}`;
+    if (id !== this.dibAutoTurnoId) {
+      this.dibAutoTurnoId = id;
+      this.dibAbrirAmpliado();
+    }
+    return false;
+  }
   /** Dígitos de la respuesta de Símbolos en secuencia (uno por símbolo). */
   digitosRespuesta: number[] = [];
   digitoActivo = 0;
