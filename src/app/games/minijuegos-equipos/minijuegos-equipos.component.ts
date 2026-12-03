@@ -700,7 +700,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
               <div *ngIf="dibAmpliado && !dibValidando" class="fixed inset-0 z-[70] bg-slate-900 flex flex-col p-3 gap-3 overflow-auto">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-3"><span class="text-sm font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</span><span class="font-mono text-sm font-black" [class.text-cyan-300]="segundosRestantes > 10" [class.text-rose-400]="segundosRestantes <= 10">⏱️ {{ formatear(segundosRestantes) }}</span></div>
-                  <button (click)="dibCerrarAmpliado()" class="bg-emerald-500 text-slate-950 font-black px-3 py-2 rounded-lg text-xs">✕ Cerrar</button>
+                  <button (click)="dibCerrarAmpliado()" class="bg-slate-800 border border-slate-500 text-slate-200 font-bold px-3 py-2 rounded-lg text-xs">✕ Cerrar</button>
                 </div>
                 <div class="text-center bg-amber-400 text-slate-950 font-black text-lg rounded-xl py-2 px-2 shadow-lg">{{ dibPanel?.texto }}</div>
                 <div class="space-y-2">
