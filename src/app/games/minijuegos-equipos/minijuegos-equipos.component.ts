@@ -600,7 +600,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
         <div *ngIf="isAdmin" class="flex items-center justify-between gap-2">
           <span class="text-sm text-white">🔁 Rondas del minijuego</span>
-          <input type="number" min="1" max="20" [(ngModel)]="rondasMinijuegosBorrador"
+          <input type="number" min="1" max="20" [ngModel]="rondasMinijuegos" (ngModelChange)="rondasMinijuegosBorrador = $event"
                  class="w-24 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1 text-white text-sm text-center" />
         </div>
 
@@ -3836,12 +3836,16 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     }
     const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo);
     if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
-    const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegosBorrador));
+    const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegos));
     if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';
   }
 
-  /** Rondas del minijuego que elige el admin antes de empezar. */
-  rondasMinijuegosBorrador = 5;
+  /** Rondas del minijuego que escribe el admin antes de empezar (null = sin tocar). */
+  rondasMinijuegosBorrador: number | null = null;
+  /** Rondas a mostrar: lo que escribió el admin o, si no ha tocado nada, las rondas guardadas en la sala. */
+  get rondasMinijuegos(): number {
+    return this.rondasMinijuegosBorrador ?? this.sala?.rondasTotales ?? 5;
+  }
   /** Desplegable de grosores del pincel en el popup de dibujo. */
   dibGrosorAbierto = false;
   /** Turno de dibujo para el que ya se ha abierto el popup automáticamente. */
