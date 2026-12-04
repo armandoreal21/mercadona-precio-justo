@@ -31,7 +31,7 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   linea: '🕰️ Línea de tiempo',
   dibujo: '🎨 Dibújalo',
   ubicaciones: '📍 Ubicaciones',
-  ranking: '📊 Ranking consensuado'
+  ranking: '📊 Adivina el orden'
 };
 
 export interface Puzle {
@@ -2049,7 +2049,7 @@ export function generarLinea(L: number, n: number, usadas: string[] = [], evento
 }
 
 // ------------------------------------------------------------------
-// Ranking consensuado: un criterio (tema) y varios elementos con valor. Todo el equipo debate el orden
+// Adivina el orden: un criterio (tema) y varios elementos con valor. Todo el equipo debate el orden
 // y solo se resuelve cuando todos confirman. Cada elemento bien colocado suma 1 punto.
 // Nivel 1 = 3 elementos; luego 4 y 5. Sin valores repetidos dentro de una etapa.
 // ------------------------------------------------------------------

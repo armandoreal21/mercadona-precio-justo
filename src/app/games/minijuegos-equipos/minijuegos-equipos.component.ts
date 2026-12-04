@@ -529,18 +529,18 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
         <div *ngIf="isAdmin" class="space-y-1">
           <button type="button" (click)="juegosAbiertos = !juegosAbiertos" class="w-full flex justify-between items-center text-left">
-            <span class="text-sm text-white">🎲 Juegos que pueden salir <span class="text-xs text-slate-400">({{ juegosMarcadosCount }}/{{ todosLosJuegos.length }})</span></span>
+            <span class="text-sm text-white">🎲 Juegos que pueden salir <span class="text-xs text-slate-400">({{ juegosMarcadosCount }}/{{ juegosHabilitados.length }})</span></span>
             <span class="text-xs text-slate-400">{{ juegosAbiertos ? '▲' : '▼' }}</span>
           </button>
           <ng-container *ngIf="juegosAbiertos">
             <button type="button" (click)="toggleTodosJuegos()" class="text-xs text-cyan-300 hover:text-cyan-200 underline">
-              {{ juegosMarcadosCount === todosLosJuegos.length ? 'Deseleccionar todo' : 'Seleccionar todo' }}
+              {{ todosHabilitadosMarcados ? 'Deseleccionar todo' : 'Seleccionar todo' }}
             </button>
             <div class="flex flex-col gap-2">
-              <div *ngFor="let j of todosLosJuegos" class="rounded-xl border border-slate-700 bg-slate-950/60 p-2 space-y-2">
+              <ng-container *ngFor="let grupo of gruposJuegos"><button type="button" (click)="toggleGrupo(grupo.id)" class="w-full flex justify-between items-center text-left text-[11px] font-black uppercase tracking-wider text-cyan-300 pt-1"><span>{{ grupo.titulo }} <span class="text-slate-400">({{ contarMarcadosGrupo(grupo) }}/{{ grupo.juegos.length }})</span></span><span class="text-slate-400">{{ gruposAbiertos[grupo.id] ? '▲' : '▼' }}</span></button><div *ngFor="let j of juegosVisibles(grupo)" class="rounded-xl border border-slate-700 bg-slate-950/60 p-2 space-y-2">
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-100 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="juegosMarcados[j]" class="accent-cyan-500 w-4 h-4" />
-                  {{ nombreMinijuego[j] }}
+                  <input type="checkbox" [(ngModel)]="juegosMarcados[j]" [disabled]="juegosEnDesarrollo.includes(j)" class="accent-cyan-500 w-4 h-4 disabled:opacity-40" />
+                  {{ nombreMinijuego[j] }}<span *ngIf="juegosEnDesarrollo.includes(j)" class="text-[10px] font-normal text-slate-500">(en desarrollo)</span>
                 </label>
 
                 <div *ngIf="juegosMarcados[j] && j === 'mapa'" class="pl-6">
@@ -602,6 +602,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   </label>
                 </div>
               </div>
+              </ng-container>
             </div>
             <div class="text-[11px] text-slate-500">Con 5 o más marcados no se repite ninguno. Con menos, alguno se repetirá.</div>
           </ng-container>
@@ -1653,13 +1654,52 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   error: string | null = null;
   ahora = Date.now();
   readonly todosLosJuegos = TIPOS_MINIJUEGO;
+  /** Minijuegos sin terminar: se muestran deshabilitados y al final de su sección. */
+  readonly juegosEnDesarrollo: string[] = ['balanza', 'grua', 'mezcla', 'pinta', 'puntero', 'reactor'];
+  /** Minijuegos marcados por defecto al crear la sala. */
+  readonly juegosInicialmente: string[] = ['barco', 'secuencia', 'simon', 'ranking', 'linea', 'palabra', 'dibujo', 'precio', 'palabras'];
+  /** Agrupa los minijuegos del desplegable: con capitán, debate de equipo con capitán que decide, y todo el equipo a la vez. */
+  readonly gruposJuegos: { id: string; titulo: string; juegos: any[] }[] = [
+    { id: 'capitan', titulo: '👑 Con capitán (el equipo le da pistas)', juegos: this.ordenarConPendientes(['secuencia', 'cableado', 'mapa', 'metro', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon']) },
+    { id: 'debate', titulo: '🗣️ Todo el equipo debate, el capitán decide', juegos: this.ordenarAlfabetico(['palabra', 'linea', 'ranking']) },
+    { id: 'equipo', titulo: '👥 Todo el equipo a la vez', juegos: this.ordenarAlfabetico(['dibujo', 'palabras', 'subasta', 'ubicaciones', 'precio']) }
+  ];
+  gruposAbiertos: Record<string, boolean> = { capitan: false, debate: false, equipo: false };
+  readonly sinJuegos: any[] = [];
+  toggleGrupo(id: string): void {
+    this.gruposAbiertos[id] = !this.gruposAbiertos[id];
+  }
+  ordenarConPendientes(tipos: string[]): string[] {
+    const listos = this.ordenarAlfabetico(tipos.filter(t => !this.juegosEnDesarrollo.includes(t)));
+    const pendientes = this.ordenarAlfabetico(tipos.filter(t => this.juegosEnDesarrollo.includes(t)));
+    return [...listos, ...pendientes];
+  }
+  ordenarAlfabetico(tipos: string[]): string[] {
+    const limpio = (t: string) => (NOMBRE_MINIJUEGO as Record<string, string>)[t].replace(/^[^\p{L}\p{N}]+/u, '');
+    return [...tipos].sort((a, b) => limpio(a).localeCompare(limpio(b), 'es'));
+  }
+  contarMarcadosGrupo(grupo: { juegos: any[] }): number {
+    return grupo.juegos.filter(j => !!this.juegosMarcados[j]).length;
+  }
+  juegosVisibles(grupo: { id: string; juegos: any[] }): any[] {
+    return this.gruposAbiertos[grupo.id] ? grupo.juegos : this.sinJuegos;
+  }
   juegosAbiertos = false;
-  juegosMarcados: Record<string, boolean> = Object.fromEntries(TIPOS_MINIJUEGO.map(t => [t, !['puntero', 'grua', 'pinta', 'mezcla', 'balanza'].includes(t)]));
+  juegosMarcados: Record<string, boolean> = Object.fromEntries(TIPOS_MINIJUEGO.map(t => [t, this.juegosInicialmente.includes(t)]));
 
 /** Marca todos los juegos, o los desmarca si ya estaban todos marcados. */
   toggleTodosJuegos(): void {
-    const todosMarcados = this.juegosMarcadosCount === this.todosLosJuegos.length;
-    for (const j of this.todosLosJuegos) this.juegosMarcados[j] = !todosMarcados;
+    const todosMarcados = this.todosHabilitadosMarcados;
+    for (const j of this.juegosHabilitados) this.juegosMarcados[j] = !todosMarcados;
+  }
+
+  /** Minijuegos que se pueden elegir (los que no están en desarrollo). */
+  get juegosHabilitados(): string[] {
+    return TIPOS_MINIJUEGO.filter(t => !this.juegosEnDesarrollo.includes(t));
+  }
+
+  get todosHabilitadosMarcados(): boolean {
+    return this.juegosHabilitados.every(t => !!this.juegosMarcados[t]);
   }
 
   get juegosMarcadosCount(): number {
