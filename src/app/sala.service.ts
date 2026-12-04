@@ -1614,25 +1614,34 @@ export class SalaService {
     }
   }
 
-  private async sincronizarAntesDeEscribir(): Promise<void> {
-    if (this.useFirebase || !this.useWebsocket) return;
+  /** true si el servidor ya ha respondido en esta sesión (si cae, la copia local puede estar vieja). */
+  private servidorRespondio = false;
+
+  /**
+   * Devuelve false cuando el servidor ya respondió antes y ahora no contesta: en ese caso no se escribe
+   * con una copia vieja (por ejemplo, un móvil que vuelve de segundo plano). Sin servidor desde el principio, sigue en local.
+   */
+  private async sincronizarAntesDeEscribir(): Promise<boolean> {
+    if (this.useFirebase || !this.useWebsocket) return true;
     try {
       const controlador = new AbortController();
       const temporizador = setTimeout(() => controlador.abort(), 1500);
       const res = await fetch(`${this.urlServidorHttp()}/state`, { signal: controlador.signal });
       clearTimeout(temporizador);
-      if (!res.ok) return;
+      if (!res.ok) return !this.servidorRespondio;
       const estado: any = await res.json();
+      this.servidorRespondio = true;
       if (estado && Array.isArray(estado.salasActivas)) {
         this.guardarLocal(estado.salasActivas);
       }
+      return true;
     } catch (e) {
-      // Sin servidor: se trabaja con la copia local
+      return !this.servidorRespondio;
     }
   }
 
   private async mutarSalaUnaVez(codigo: string, mutator: (sala: Sala) => boolean): Promise<boolean> {
-    await this.sincronizarAntesDeEscribir();
+    if (!(await this.sincronizarAntesDeEscribir())) return false;
     const upCode = (codigo || '').toUpperCase();
     if (this.useFirebase && this.firebaseDb) {
       let aplicado = false;
