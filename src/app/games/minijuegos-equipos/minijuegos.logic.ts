@@ -1,6 +1,6 @@
 import { TipoMinijuego } from '../../core/models/sala.model';
 
-export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones', 'ranking'];
+export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones', 'ranking', 'mimica'];
 
 export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   secuencia: '🔣 Símbolos en secuencia',
@@ -30,6 +30,7 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   balanza: '⚖️ Balanza',
   linea: '🕰️ Línea de tiempo',
   dibujo: '🎨 Dibújalo',
+  mimica: '🎭 Mímica',
   ubicaciones: '📍 Ubicaciones',
   ranking: '📊 Adivina el orden'
 };
@@ -97,6 +98,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'linea': return generarLinea(L, n, usadas, catalogo);
     case 'ranking': return generarRanking(L, n, usadas, catalogo);
     case 'dibujo': return generarDibujo(L, n, usadas, catalogo);
+    case 'mimica': return generarDibujo(L, n, usadas, catalogo);
   }
 }
 
@@ -2104,7 +2106,7 @@ export function generarDibujo(L: number, n: number, usadas: string[] = [], banco
 
 /** Comprueba la respuesta según el tipo de puzle. */
 export function validarRespuesta(tipo: TipoMinijuego, solucion: any, respuesta: string): boolean {
-  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'ranking' || tipo === 'dibujo') return false; // se decide con botones, no con respuesta escrita
+  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'ranking' || tipo === 'dibujo' || tipo === 'mimica') return false; // se decide con botones, no con respuesta escrita
   const texto = (respuesta || '').trim();
   switch (tipo) {
     case 'secuencia':

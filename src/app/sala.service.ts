@@ -2087,16 +2087,16 @@ export class SalaService {
   private abrirTurnoMinijuego(sala: Sala, est: EstadoMinijuegos, equipoId: string): void {
     // Dibújalo: no se crea el turno del siguiente equipo mientras la validación no esté confirmada
     const anterior: any = est.turno;
-    if (anterior && anterior.tipo === 'dibujo' && anterior.validando && !anterior.validado) return;
+    if (anterior && (anterior.tipo === 'dibujo' || anterior.tipo === 'mimica') && anterior.validando && !anterior.validado) return;
     const tipo: TipoMinijuego = est.tiposRonda[est.ronda - 1];
     if (tipo === 'palabras') { this.crearTurnoPalabras(sala, est); return; }
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
     if (tipo === 'precio') { this.crearTurnoPrecio(sala, est); return; }
     if (tipo === 'ubicaciones') { this.crearTurnoUbicaciones(sala, est); return; }
-    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
+    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
     if (tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
     if (tipo === 'linea' || tipo === 'ranking') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
-    if (tipo === 'dibujo') this.registrarPalabraUsada(est, p.panel?.id);
+    if (tipo === 'dibujo' || tipo === 'mimica') this.registrarPalabraUsada(est, p.panel?.id);
     const ahora = Date.now();
     est.turno = {
       equipoId, ronda: est.ronda, tipo, nivel: 1, panel: p.panel, pistas: p.pistas, solucion: p.solucion,
@@ -2108,10 +2108,10 @@ export class SalaService {
   /** Tras un acierto, sustituye el puzle por otro del siguiente nivel. */
   private siguientePuzleMinijuego(sala: Sala, est: EstadoMinijuegos): void {
     const t = est.turno!;
-    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], t.tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : t.tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : t.tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
+    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], t.tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : t.tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : t.tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : t.tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
     if (t.tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
     if (t.tipo === 'linea' || t.tipo === 'ranking') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
-    if (t.tipo === 'dibujo') this.registrarPalabraUsada(est, p.panel?.id);
+    if (t.tipo === 'dibujo' || t.tipo === 'mimica') this.registrarPalabraUsada(est, p.panel?.id);
     t.nivel += 1;
     t.panel = p.panel;
     t.pistas = p.pistas;
@@ -2127,7 +2127,7 @@ export class SalaService {
   private cerrarTurnoMinijuego(sala: Sala, est: EstadoMinijuegos): void {
     const t = est.turno!;
     // Dibújalo: no se cierra el turno hasta que el capitán rival valide los aciertos pendientes
-    if ((t as any).tipo === 'dibujo' && !(t as any).validado) return;
+    if (((t as any).tipo === 'dibujo' || (t as any).tipo === 'mimica') && !(t as any).validado) return;
     // El turno de palabras se cierra con su propio flujo (cerrarMinijuegoPalabras)
     if ((t as any).tipo === 'palabras' || (t as any).tipo === 'subasta' || (t as any).tipo === 'precio' || (t as any).tipo === 'ubicaciones') return;
     est.resultados.push({ ronda: t.ronda, equipoId: t.equipoId, tipo: t.tipo, aciertos: t.aciertos, errores: t.errores });
@@ -2184,7 +2184,7 @@ export class SalaService {
     });
   }
 
-  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }, penalizacionSimonSeg = 5, eventosLinea: any[] = [], bancoDibujo: any[] = [], bancoRanking: any[] = []): Promise<boolean> {
+  async iniciarMinijuegos(codigo: string, capitanes: Record<string, string>, tiempoSeg: number, juegos: TipoMinijuego[], mostrarMeta = false, configPalabras?: { rondas: number; tiempoSeg: number; numLetras: number; dificultad: string; catalogo?: string[] }, configSubasta?: { rondas: number; tiempoSeg: number; dificultad: string; catalogo: { id: string; categoria: string; descripcion: string }[] }, configPrecio?: { rondas: number; tiempoSeg: number; productos: any[] }, penalizacionSimonSeg = 5, eventosLinea: any[] = [], bancoDibujo: any[] = [], bancoRanking: any[] = [], bancoMimica: any[] = []): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       if (est.fase !== 'esperando') return false;
@@ -2201,6 +2201,7 @@ export class SalaService {
       (est as any).lineaCfg = { eventos: eventosLinea };
       (est as any).rankingCfg = { banco: bancoRanking };
       (est as any).dibujoCfg = { banco: bancoDibujo };
+      (est as any).mimicaCfg = { banco: bancoMimica };
       (est as any).juegosElegidos = [...juegos];
       (est as any).palabrasCfg = configPalabras || (est as any).palabrasCfg || { rondas: 3, tiempoSeg: 45, numLetras: 10, dificultad: 'facil' };
       (est as any).subastaCfg = configSubasta || (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
@@ -2292,7 +2293,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || t.tipo !== 'dibujo' || !t.validando || t.validado) return false;
+      if (est.fase !== 'jugando' || !t || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || !t.validando || t.validado) return false;
       const rival = Object.keys(est.capitanes).find(e => e !== t.equipoId);
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (!(rival && est.capitanes[rival] === usuario) && !esAdmin) return false;
@@ -2316,7 +2317,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || t.validando) return false;
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (!esAdmin) return false;
       t.finMs = Math.min(t.finMs, Date.now());
@@ -2357,7 +2358,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || t.validando) return false;
       if (est.capitanes[t.equipoId] !== usuario) return false;
       t.aciertos -= 1;
       this.siguientePuzleMinijuego(sala, est);
@@ -2371,7 +2372,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || t.validando) return false;
       if (est.capitanes[t.equipoId] !== usuario) return false;
       if (Date.now() >= t.finMs) return false;
       t.reclamadas = [...(t.reclamadas || []), { categoria: String(t.panel?.categoria || ''), texto: String(t.solucion), acertada: true }];
@@ -2386,7 +2387,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || !t.iniciado || t.tipo !== 'dibujo' || t.validando) return false;
+      if (est.fase !== 'jugando' || !t || !t.iniciado || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || t.validando) return false;
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (est.capitanes[t.equipoId] !== usuario && !esAdmin) return false;
       this.iniciarValidacionDibujo(t);
@@ -2400,7 +2401,7 @@ export class SalaService {
     return this.mutarSala(codigo, (sala) => {
       const est = this.asegurarEstadoMinijuegos(sala);
       const t: any = est.turno;
-      if (est.fase !== 'jugando' || !t || t.tipo !== 'dibujo' || !(t.validando || Date.now() >= t.finMs) || Date.now() < t.finMs + 1500 || t.validado) return false;
+      if (est.fase !== 'jugando' || !t || (t.tipo !== 'dibujo' && t.tipo !== 'mimica') || !(t.validando || Date.now() >= t.finMs) || Date.now() < t.finMs + 1500 || t.validado) return false;
       const rival = Object.keys(est.capitanes).find(e => e !== t.equipoId);
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (!(rival && est.capitanes[rival] === usuario) && !esAdmin) return false;
@@ -4357,7 +4358,7 @@ export class SalaService {
       if (est.fase !== 'jugando' || !t) return false;
       if (Date.now() < t.finMs) return false;
       // Dibújalo: al acabar el tiempo, los aciertos pendientes se validan antes de cerrar el turno
-      if (t.tipo === 'dibujo') {
+      if (t.tipo === 'dibujo' || t.tipo === 'mimica') {
         if (t.validando) return false;
         this.iniciarValidacionDibujo(t); sala.updatedAt = Date.now(); return true;
       }

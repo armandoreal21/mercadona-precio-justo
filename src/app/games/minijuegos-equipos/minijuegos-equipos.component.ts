@@ -14,6 +14,7 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
+  mimica: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la representa con mímica: sin hablar y sin señalar objetos. Todos ven la categoría y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos. Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán finge que pela una patata con un cuchillo imaginario, categoría Acción... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 2 puntos). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   ranking: { resumen: 'Cada equipo juega por turnos, sin cronómetro. Aparece un criterio (por ejemplo, la altura de edificios famosos) y varios elementos desordenados, cada uno con una pista. El equipo debate en voz alta y el capitán coloca los elementos hasta ponerlos en orden. Cuando lo tiene, pulsa Resolver etapa: cada elemento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 elementos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: criterio "Altura de edificios famosos (de más alto a más bajo)": Empire State (443 m), Torre Eiffel (330 m) y Big Ben (96 m). Si colocáis bien 2 de 3, sumáis 2 puntos.' },
   linea: { resumen: 'Cada equipo juega por turnos, sin cronómetro. El capitán ve los eventos desordenados (todos los ven) y los coloca de más antiguo a más reciente con las flechas. Cuando lo tiene, pulsa Resolver: cada evento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 eventos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: 1492 (Colón) va antes que 1605 (El Quijote), que va antes que 1969 (la Luna). Si colocas bien 2 de 3, sumas 2 puntos.' },
@@ -700,7 +701,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'ranking' || t.tipo === 'dibujo' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'ranking' || t.tipo === 'dibujo' || t.tipo === 'mimica' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
@@ -745,6 +746,29 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
               </div>
               <div *ngIf="esCapitan && !dibValidando" class="grid grid-cols-2 gap-2">
                 <button (click)="dibLimpiar()" class="bg-slate-700 text-white font-black py-2 rounded-lg text-xs">🧹 Borrar dibujo</button>
+                <button (click)="dibAcierto()" class="bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
+              </div>
+              <div *ngIf="isAdmin && !dibValidando" class="flex gap-2">
+                <button (click)="dibTerminarTiempoAdmin()" class="flex-1 bg-rose-600 text-white font-black py-2 rounded-lg text-xs">⏹ Terminar turno (admin)</button>
+              </div>
+              <div *ngIf="dibValidando" class="bg-slate-950 border border-slate-700 rounded-xl p-3 space-y-2">
+                <div class="text-xs text-slate-300 text-center">{{ dibPuedeValidar ? 'Valida: marca solo los aciertos que el equipo hizo de verdad.' : 'El capitán del otro equipo está validando los aciertos.' }}</div>
+                <div class="text-xs text-center font-black text-emerald-300">Se sumarán {{ dibPuntosAValidar }} acierto(s) = {{ dibPuntosAValidar }} punto(s)</div>
+                <label *ngFor="let r of dibReclamadas; let i = index" class="flex items-center gap-2 text-sm text-white">
+                  <input type="checkbox" [disabled]="!dibPuedeValidar" [checked]="r.valida ?? r.acertada" (change)="dibMarcar(i, $any($event.target).checked)" />
+                  {{ r.texto }} <span class="text-xs text-amber-300">({{ r.categoria }})</span> <span class="text-xs" [class.text-emerald-400]="r.acertada" [class.text-slate-500]="!r.acertada">{{ r.acertada ? 'adivinada' : 'no adivinada' }}</span>
+                </label>
+                <button *ngIf="dibPuedeValidar" [disabled]="!dibConfirmarListo" (click)="dibConfirmarValidacion()" class="w-full bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ dibConfirmarListo ? 'Confirmar validación' : 'Espera un momento para validar…' }}</button>
+              </div>
+              <div class="text-xs text-slate-300 text-center">Cada Siguiente cuenta como acierto. El rival desmarca los que no sean válidos. Cada válido suma 1 punto.</div>
+            </div>
+
+            <div *ngSwitchCase="'mimica'" class="space-y-3">
+              <div *ngIf="!dibValidando" class="text-center text-base font-black text-amber-300">Categoría: {{ dibPanel?.categoria }}</div>
+              <div *ngIf="esCapitan && !dibValidando" class="text-center bg-amber-400 text-slate-950 font-black text-4xl sm:text-5xl rounded-2xl py-6 px-3 shadow-2xl ring-4 ring-amber-300">{{ dibPanel?.texto }}</div>
+              <div *ngIf="esCapitan && !dibValidando" class="text-center text-xs text-slate-300">Haz mímica: nada de hablar ni de señalar objetos.</div>
+              <div *ngIf="!esCapitan && !dibValidando" class="text-center text-sm text-slate-300">Observa al capitán y adivina la frase.</div>
+              <div *ngIf="esCapitan && !dibValidando" class="grid grid-cols-1 gap-2">
                 <button (click)="dibAcierto()" class="bg-emerald-500 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
               </div>
               <div *ngIf="isAdmin && !dibValidando" class="flex gap-2">
@@ -1392,7 +1416,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
         <!-- Equipo activo: el capitán responde, los ayudantes ven su pista -->
         <ng-container *ngIf="enEquipoActivo">
-          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'linea' && t.tipo !== 'ranking' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'mimica' && t.tipo !== 'linea' && t.tipo !== 'ranking' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
             <div class="text-xs text-emerald-300 font-bold">Eres el capitán: escribe la respuesta cuando tu equipo te la dé.</div>
             <input [(ngModel)]="respuesta" (keyup.enter)="enviar()" [placeholder]="placeholderRespuesta(t.tipo)"
                    class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
@@ -1662,7 +1686,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   readonly gruposJuegos: { id: string; titulo: string; juegos: any[] }[] = [
     { id: 'capitan', titulo: '👑 Con capitán (el equipo le da pistas)', juegos: this.ordenarConPendientes(['secuencia', 'cableado', 'mapa', 'metro', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon']) },
     { id: 'debate', titulo: '🗣️ Todo el equipo debate, el capitán decide', juegos: this.ordenarAlfabetico(['palabra', 'linea', 'ranking']) },
-    { id: 'equipo', titulo: '👥 Todo el equipo a la vez', juegos: this.ordenarAlfabetico(['dibujo', 'palabras', 'subasta', 'ubicaciones', 'precio']) }
+    { id: 'equipo', titulo: '👥 Todo el equipo a la vez', juegos: this.ordenarAlfabetico(['dibujo', 'mimica', 'palabras', 'subasta', 'ubicaciones', 'precio']) }
   ];
   gruposAbiertos: Record<string, boolean> = { capitan: false, debate: false, equipo: false };
   readonly sinJuegos: any[] = [];
@@ -2091,12 +2115,12 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   get dibPanel(): any {
     const t: any = this.est?.turno;
-    return t && t.tipo === 'dibujo' ? t.panel : null;
+    return t && (t.tipo === 'dibujo' || t.tipo === 'mimica') ? t.panel : null;
   }
 
   get dibValidando(): boolean {
     const t: any = this.est?.turno;
-    if (!t || t.tipo !== 'dibujo') return false;
+    if (!t || (t.tipo !== 'dibujo' && t.tipo !== 'mimica')) return false;
     return !!t.validando || ((t.reclamadas || []).length > 0 && this.ahora >= t.finMs);
   }
 
@@ -2113,7 +2137,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   get dibReclamadas(): any[] {
     const t: any = this.est?.turno;
-    return t && t.tipo === 'dibujo' ? (t.reclamadas || []) : [];
+    return t && (t.tipo === 'dibujo' || t.tipo === 'mimica') ? (t.reclamadas || []) : [];
   }
 
   get dibPuedeValidar(): boolean {
@@ -2230,6 +2254,14 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (!this.sala || !this.currentName) return;
     this.dibDecisiones = [];
     await this.salaService.validarDibujo(this.sala.codigo, this.currentName);
+  }
+
+  async cargarBancoMimica(): Promise<any[]> {
+    try {
+      return await firstValueFrom(this.http.get<any[]>('assets/mimica/banco.json'));
+    } catch {
+      return [];
+    }
   }
 
   async cargarBancoDibujo(): Promise<any[]> {
@@ -4000,6 +4032,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
     const bancoDibujo = elegidos.includes('dibujo') ? await this.cargarBancoDibujo() : [];
+    const bancoMimica = elegidos.includes('mimica') ? await this.cargarBancoMimica() : [];
     const bancoRanking = elegidos.includes('ranking') ? await this.cargarBancoRanking() : [];
     if (elegidos.includes('ranking') && bancoRanking.length < 5) {
       this.error = 'El banco del Ranking consensuado tiene menos de 5 elementos.';
@@ -4010,7 +4043,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
       this.error = `Solo hay ${eventosLinea.length} eventos entre ${this.anioDesdeLineaBorrador} y ${this.anioHastaLineaBorrador}. Amplía el rango (hacen falta al menos 5).`;
       return;
     }
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo, bancoRanking);
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo, bancoRanking, bancoMimica);
     if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
     const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegos));
     if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';
