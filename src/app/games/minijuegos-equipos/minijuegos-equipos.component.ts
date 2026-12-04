@@ -792,7 +792,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 <div class="flex-1 min-w-0">
                   <div class="text-sm font-bold text-white">{{ it.nombre }}</div>
                   <div *ngIf="!rankingResuelto" class="text-[11px] text-amber-300/80">💡 {{ it.pista }}</div>
-                  <div *ngIf="rankingResuelto" class="text-[11px] text-slate-300">{{ it.valor }} {{ it.unidad }}</div>
+                  <div *ngIf="rankingResuelto" class="text-[11px] font-bold text-cyan-300">Puesto correcto: {{ rankingPuestoReal(it) }}º</div>
                 </div>
                 <div *ngIf="puedeOrdenarRanking && !rankingResuelto" (pointerdown)="iniciarArrastre($event, i)" (pointermove)="moverArrastre($event)" (pointerup)="soltarArrastre()" (pointercancel)="soltarArrastre()" class="touch-none select-none cursor-grab active:cursor-grabbing text-slate-400 text-xl px-3 py-2">⋮⋮</div>
               </div>
@@ -2250,6 +2250,12 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   /** Solo el capitán del equipo mueve y resuelve; los demás ven y debaten en voz alta. */
   get puedeOrdenarRanking(): boolean {
     return this.esCapitan;
+  }
+
+  /** Puesto correcto del elemento (1 = primero). Se muestra al resolver, sin revelar el valor. */
+  rankingPuestoReal(it: any): number {
+    const correctos: string[] = this.rankingEstado?.correctos || [];
+    return correctos.indexOf(it.id) + 1;
   }
 
   rankingClase(i: number): string {
