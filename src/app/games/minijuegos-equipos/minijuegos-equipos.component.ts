@@ -15,6 +15,7 @@ interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
   dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 2 puntos). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
+  ranking: { resumen: 'Cada equipo juega por turnos, sin cronómetro. Aparece un criterio (por ejemplo, la altura de edificios famosos) y varios elementos desordenados, cada uno con una pista. El equipo debate en voz alta y el capitán coloca los elementos hasta ponerlos en orden. Cuando lo tiene, pulsa Resolver etapa: cada elemento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 elementos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: criterio "Altura de edificios famosos (de más alto a más bajo)": Empire State (443 m), Torre Eiffel (330 m) y Big Ben (96 m). Si colocáis bien 2 de 3, sumáis 2 puntos.' },
   linea: { resumen: 'Cada equipo juega por turnos, sin cronómetro. El capitán ve los eventos desordenados (todos los ven) y los coloca de más antiguo a más reciente con las flechas. Cuando lo tiene, pulsa Resolver: cada evento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 eventos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: 1492 (Colón) va antes que 1605 (El Quijote), que va antes que 1969 (la Luna). Si colocas bien 2 de 3, sumas 2 puntos.' },
   secuencia: { resumen: 'En pantalla aparece una fila de símbolos. Cada símbolo tiene un valor del 0 al 9, que el equipo recibe en sus pistas. Hay que traducir la fila a números, uno por símbolo, y escribirlos seguidos.', ejemplo: 'Ejemplo: pantalla ⬡ ✦ ⬡ · pistas: "⬡ vale 4" y "✦ vale 7" → respuesta: 474.' },
   cableado: { resumen: 'Hay varios cables numerados, cada uno de un color. La regla dice qué cable cortar (por ejemplo, "el azul que sea grueso"). Cada persona recibe datos sobre los cables (grosor, conectado o aislado). Hay que cruzar los datos para saber cuál cumple la regla y responder con su número.', ejemplo: 'Ejemplo: regla "Corta el cable AZUL que sea GRUESO". Pistas: "El cable 2 es fino" y "El cable 4 es grueso" → respuesta: 4.' },
@@ -665,7 +666,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
             </ng-container>
           </div>
         </div>
-        <div class="text-xs text-slate-400 text-center">{{ est.turno?.tipo === 'linea' ? '⏱️ Sin tiempo: el equipo resuelve sus etapas a su ritmo.' : '⏱️ ' + est.tiempoTurnoSeg + ' segundos. El reloj empieza cuando el capitán pulse Empezar.' }}</div>
+        <div class="text-xs text-slate-400 text-center">{{ (est.turno?.tipo === 'linea' || est.turno?.tipo === 'ranking') ? '⏱️ Sin tiempo: el equipo resuelve sus etapas a su ritmo.' : '⏱️ ' + est.tiempoTurnoSeg + ' segundos. El reloj empieza cuando el capitán pulse Empezar.' }}</div>
         <div *ngIf="puedeEmpezar()" class="text-center">
           <button (click)="empezarTurno()"
                   class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-6 py-3 rounded-xl uppercase text-sm tracking-wide">
@@ -698,7 +699,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'dibujo' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'ranking' || t.tipo === 'dibujo' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
@@ -781,6 +782,31 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 <button (click)="terminarTurnoLinea()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2 rounded-lg text-xs">⏹ Terminar turno (admin)</button>
               </div>
               <div class="text-xs text-slate-300 text-center">Etapa {{ lineaNivel }} de 3 · {{ lineaItems.length }} eventos</div>
+            </div>
+
+            <div *ngSwitchCase="'ranking'" class="space-y-3">
+              <div class="text-xs text-slate-400 text-center">{{ esCapitan ? 'Eres el capitán: coloca los elementos según lo que debata tu equipo en voz alta.' : 'Todos veis los elementos. Debatid en voz alta: el capitán los coloca y resuelve la etapa.' }}</div>
+              <div class="text-xs text-cyan-300 text-center font-bold">{{ rankingTema }}</div>
+              <div *ngFor="let it of rankingItems; let i = index; trackBy: trackLinea" [attr.data-idx]="i" class="flex items-center gap-2 bg-slate-950 border-2 rounded-xl p-2 relative" [ngClass]="rankingClase(i)" [style.transform]="rowTransform(i)" [style.transition]="transicionFila(i)" [class.shadow-2xl]="esArrastrado(i)" [class.ring-2]="esArrastrado(i)" [class.ring-cyan-400]="esArrastrado(i)" [style.z-index]="esArrastrado(i) ? 20 : null">
+                <span class="w-7 text-center font-black text-slate-400">{{ i + 1 }}</span>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-bold text-white">{{ it.nombre }}</div>
+                  <div *ngIf="!rankingResuelto" class="text-[11px] text-amber-300/80">💡 {{ it.pista }}</div>
+                  <div *ngIf="rankingResuelto" class="text-[11px] text-slate-300">{{ it.valor }} {{ it.unidad }}</div>
+                </div>
+                <div *ngIf="puedeOrdenarRanking && !rankingResuelto" (pointerdown)="iniciarArrastre($event, i)" (pointermove)="moverArrastre($event)" (pointerup)="soltarArrastre()" (pointercancel)="soltarArrastre()" class="touch-none select-none cursor-grab active:cursor-grabbing text-slate-400 text-xl px-3 py-2">⋮⋮</div>
+              </div>
+              <div *ngIf="puedeOrdenarRanking && !rankingResuelto" class="flex gap-2">
+                <button (click)="resolverRanking()" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2 rounded-lg text-xs">✔ Resolver etapa</button>
+              </div>
+              <div *ngIf="rankingResuelto" class="text-center text-sm font-black text-emerald-300">+{{ rankingAciertosEtapa }} puntos en esta etapa ({{ rankingAciertosEtapa }} de {{ rankingItems.length }} bien colocados)</div>
+              <div *ngIf="rankingResuelto && puedeOrdenarRanking" class="flex gap-2">
+                <button (click)="avanzarRanking()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ rankingNivel >= 3 ? 'Terminar turno' : 'Siguiente etapa' }}</button>
+              </div>
+              <div *ngIf="isAdmin" class="flex gap-2 pt-1 border-t border-slate-700">
+                <button (click)="terminarTurnoRanking()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black py-2 rounded-lg text-xs">⏹ Terminar turno (admin)</button>
+              </div>
+              <div class="text-xs text-slate-300 text-center">Etapa {{ rankingNivel }} de 3 · {{ rankingItems.length }} elementos</div>
             </div>
 
             <div *ngSwitchCase="'secuencia'" class="space-y-3">
@@ -1365,7 +1391,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
         <!-- Equipo activo: el capitán responde, los ayudantes ven su pista -->
         <ng-container *ngIf="enEquipoActivo">
-          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'linea' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'linea' && t.tipo !== 'ranking' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
             <div class="text-xs text-emerald-300 font-bold">Eres el capitán: escribe la respuesta cuando tu equipo te la dé.</div>
             <input [(ngModel)]="respuesta" (keyup.enter)="enviar()" [placeholder]="placeholderRespuesta(t.tipo)"
                    class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
@@ -1970,7 +1996,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   }
 
   iniciarArrastre(ev: PointerEvent, i: number): void {
-    if (!this.esCapitan || this.lineaResuelto) return;
+    if (!this.puedeOrdenarActual || this.ordenResuelto) return;
     const handle = ev.currentTarget as HTMLElement;
     handle.setPointerCapture(ev.pointerId);
     const fila = handle.closest('[data-idx]') as HTMLElement | null;
@@ -1982,7 +2008,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   moverArrastre(ev: PointerEvent): void {
     const a = this.arrastre;
     if (!a) return;
-    const n = this.lineaItems.length;
+    const n = this.itemsOrdenables.length;
     const dy = ev.clientY - a.startY;
     const destino = Math.min(n - 1, Math.max(0, a.desde + Math.round(dy / a.rowH)));
     this.arrastre = { ...a, dy, destino };
@@ -1992,7 +2018,11 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const a = this.arrastre;
     this.arrastre = null;
     if (a && a.destino !== a.desde && this.sala && this.currentName) {
-      this.salaService.reordenarLineaMinijuego(this.sala.codigo, this.currentName, a.desde, a.destino);
+      if (this.est?.turno?.tipo === 'ranking') {
+        this.salaService.reordenarRankingMinijuego(this.sala.codigo, this.currentName, a.desde, a.destino);
+      } else {
+        this.salaService.reordenarLineaMinijuego(this.sala.codigo, this.currentName, a.desde, a.destino);
+      }
     }
   }
 
@@ -2189,6 +2219,87 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (!this.sala || !this.currentName) return;
     this.error = null;
     await this.salaService.avanzarLineaMinijuego(this.sala.codigo, this.currentName);
+  }
+
+  /** Ranking consensuado: estado del turno (null si no es de este juego). */
+  get rankingEstado(): any {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'ranking' && t.estadoJ ? JSON.parse(t.estadoJ) : null;
+  }
+
+  get rankingTema(): string {
+    return this.rankingEstado?.tema || '';
+  }
+
+  get rankingItems(): any[] {
+    return this.rankingEstado?.items || [];
+  }
+
+  get rankingResuelto(): boolean {
+    return !!this.rankingEstado?.resuelto;
+  }
+
+  get rankingAciertosEtapa(): number {
+    return this.rankingEstado?.aciertosEtapa || 0;
+  }
+
+  get rankingNivel(): number {
+    return this.est?.turno?.nivel || 1;
+  }
+
+  /** Solo el capitán del equipo mueve y resuelve; los demás ven y debaten en voz alta. */
+  get puedeOrdenarRanking(): boolean {
+    return this.esCapitan;
+  }
+
+  rankingClase(i: number): string {
+    const e = this.rankingEstado;
+    if (!e || !e.estado) return 'border-slate-700';
+    return e.estado[i] ? 'border-emerald-500' : 'border-rose-500';
+  }
+
+  /** Quién puede arrastrar elementos: en ranking todo el equipo; en línea de tiempo, el capitán. */
+  get puedeOrdenarActual(): boolean {
+    return this.est?.turno?.tipo === 'ranking' ? this.puedeOrdenarRanking : this.esCapitan;
+  }
+
+  get ordenResuelto(): boolean {
+    return this.est?.turno?.tipo === 'ranking' ? this.rankingResuelto : this.lineaResuelto;
+  }
+
+  get itemsOrdenables(): any[] {
+    return this.est?.turno?.tipo === 'ranking' ? this.rankingItems : this.lineaItems;
+  }
+
+  /** Carga el banco del ranking consensuado. */
+  async cargarBancoRanking(): Promise<any[]> {
+    try {
+      return await firstValueFrom(this.http.get<any[]>('assets/ranking/banco.json'));
+    } catch {
+      return [];
+    }
+  }
+
+  async resolverRanking(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    const ok = await this.salaService.resolverRankingMinijuego(this.sala.codigo, this.currentName);
+    if (!ok) this.error = 'No se ha podido resolver la etapa.';
+  }
+
+  async avanzarRanking(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    this.error = null;
+    await this.salaService.avanzarRankingMinijuego(this.sala.codigo, this.currentName);
+  }
+
+  /** El admin cierra el turno del ranking (si el equipo no puede seguir). */
+  async terminarTurnoRanking(): Promise<void> {
+    if (!this.sala || !this.currentName) return;
+    if (!window.confirm('¿Terminar el turno de este equipo? La etapa en curso no sumará puntos.')) return;
+    this.error = null;
+    const ok = await this.salaService.terminarTurnoRankingAdmin(this.sala.codigo, this.currentName);
+    if (!ok) this.error = 'No se ha podido terminar el turno.';
   }
 
   async pulsarPuntero(mov: string): Promise<void> {
@@ -3843,12 +3954,17 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoSub = elegidos.includes('subasta') ? await this.cargarCatalogoSubasta() : [];
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
     const bancoDibujo = elegidos.includes('dibujo') ? await this.cargarBancoDibujo() : [];
+    const bancoRanking = elegidos.includes('ranking') ? await this.cargarBancoRanking() : [];
+    if (elegidos.includes('ranking') && bancoRanking.length < 5) {
+      this.error = 'El banco del Ranking consensuado tiene menos de 5 elementos.';
+      return;
+    }
     const eventosLinea = elegidos.includes('linea') ? (await this.cargarEventosLinea()).filter(e => e.anio >= Number(this.anioDesdeLineaBorrador) && e.anio <= Number(this.anioHastaLineaBorrador)) : [];
     if (elegidos.includes('linea') && eventosLinea.length < 5) {
       this.error = `Solo hay ${eventosLinea.length} eventos entre ${this.anioDesdeLineaBorrador} y ${this.anioHastaLineaBorrador}. Amplía el rango (hacen falta al menos 5).`;
       return;
     }
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo);
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo, bancoRanking);
     if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
     const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegos));
     if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';

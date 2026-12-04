@@ -1,6 +1,6 @@
 import { TipoMinijuego } from '../../core/models/sala.model';
 
-export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones'];
+export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones', 'ranking'];
 
 export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   secuencia: '🔣 Símbolos en secuencia',
@@ -30,7 +30,8 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   balanza: '⚖️ Balanza',
   linea: '🕰️ Línea de tiempo',
   dibujo: '🎨 Dibújalo',
-  ubicaciones: '📍 Ubicaciones'
+  ubicaciones: '📍 Ubicaciones',
+  ranking: '📊 Ranking consensuado'
 };
 
 export interface Puzle {
@@ -94,6 +95,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'precio': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'ubicaciones': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'linea': return generarLinea(L, n, usadas, catalogo);
+    case 'ranking': return generarRanking(L, n, usadas, catalogo);
     case 'dibujo': return generarDibujo(L, n, usadas, catalogo);
   }
 }
@@ -2046,6 +2048,47 @@ export function generarLinea(L: number, n: number, usadas: string[] = [], evento
   };
 }
 
+// ------------------------------------------------------------------
+// Ranking consensuado: un criterio (tema) y varios elementos con valor. Todo el equipo debate el orden
+// y solo se resuelve cuando todos confirman. Cada elemento bien colocado suma 1 punto.
+// Nivel 1 = 3 elementos; luego 4 y 5. Sin valores repetidos dentro de una etapa.
+// ------------------------------------------------------------------
+export function generarRanking(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
+  const k = Math.min(5, 2 + L);
+  const temas = [...new Set(banco.map(b => b.tema))];
+  const temasValidos = temas.filter(t => banco.filter(b => b.tema === t).length >= k);
+  const tema = temasValidos.length ? pick(temasValidos) : temas[0];
+  if (tema === undefined) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+  const delTema = banco.filter(b => b.tema === tema);
+  let candidatos = delTema.filter(b => !usadas.includes(b.id));
+  if (candidatos.length < k) candidatos = delTema;
+  const elegidos: any[] = [];
+  for (const b of barajar(candidatos)) {
+    if (elegidos.length >= k) break;
+    if (elegidos.some(x => x.valor === b.valor)) continue;
+    elegidos.push(b);
+  }
+  const sentido = delTema[0].orden === 'asc' ? 1 : -1;
+  const ordenados = [...elegidos].sort((a, b) => sentido * (a.valor - b.valor));
+  let inicial = barajar(elegidos);
+  for (let i = 0; i < 10 && inicial.every((e, j) => e.id === ordenados[j]?.id); i++) inicial = barajar(elegidos);
+  return {
+    panel: { tema },
+    pistas: Array.from({ length: n }, () => ''),
+    solucion: ordenados.map(e => e.id),
+    estadoInicial: {
+      tema,
+      items: inicial.map(e => ({ id: e.id, nombre: e.nombre, pista: e.pista, valor: e.valor, unidad: e.unidad })),
+      correctos: ordenados.map(e => e.id),
+      ids: elegidos.map(e => e.id),
+      confirmados: {},
+      resuelto: false,
+      estado: null,
+      aciertosEtapa: 0
+    }
+  };
+}
+
 /** Dibújalo: frase al azar del banco. Solo el capitán ve el texto; el resto ve la categoría y el dibujo. */
 export function generarDibujo(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
   const libres = banco.filter(b => !usadas.includes(b.id));
@@ -2061,7 +2104,7 @@ export function generarDibujo(L: number, n: number, usadas: string[] = [], banco
 
 /** Comprueba la respuesta según el tipo de puzle. */
 export function validarRespuesta(tipo: TipoMinijuego, solucion: any, respuesta: string): boolean {
-  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'dibujo') return false; // se decide con botones, no con respuesta escrita
+  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'ranking' || tipo === 'dibujo') return false; // se decide con botones, no con respuesta escrita
   const texto = (respuesta || '').trim();
   switch (tipo) {
     case 'secuencia':
