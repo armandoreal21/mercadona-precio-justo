@@ -190,6 +190,9 @@ export interface TurnoMinijuego {
   estadoJ?: string;
   /** false mientras el capitán no ha pulsado Empezar: el reloj no corre y no se puede responder. */
   iniciado?: boolean;
+  /** Verdadero o falso: minironda actual y total de minirondas de la ronda global. */
+  interna?: number;
+  internas?: number;
 }
 
 export interface ResultadoTurnoMinijuego {

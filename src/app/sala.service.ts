@@ -2098,6 +2098,8 @@ export class SalaService {
     const anterior: any = est.turno;
     if (anterior && (anterior.tipo === 'dibujo' || anterior.tipo === 'mimica') && anterior.validando && !anterior.validado) return;
     const tipo: TipoMinijuego = est.tiposRonda[est.ronda - 1];
+    // Verdadero o falso: una ronda global contiene N minirondas (cada una, una pregunta por equipo)
+    if (tipo === 'vof' && !(est as any).vofCiclo) (est as any).vofCiclo = { interna: 1, total: Math.max(1, Number((est as any).vofCfg?.rondas) || 3), jugoEnRonda: [], acum: {} };
     if (tipo === 'palabras') { this.crearTurnoPalabras(sala, est); return; }
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
     if (tipo === 'precio') { this.crearTurnoPrecio(sala, est); return; }
@@ -2112,6 +2114,11 @@ export class SalaService {
       aciertos: 0, errores: 0, inicioMs: ahora, finMs: Number.MAX_SAFE_INTEGER, iniciado: false
     };
     if (p.estadoInicial !== undefined) est.turno.estadoJ = JSON.stringify(p.estadoInicial);
+    if (tipo === 'vof') {
+      const V = (est as any).vofCiclo;
+      (est.turno as any).interna = V.interna;
+      (est.turno as any).internas = V.total;
+    }
   }
 
   /** Tras un acierto, sustituye el puzle por otro del siguiente nivel. */
@@ -2139,6 +2146,8 @@ export class SalaService {
     if (((t as any).tipo === 'dibujo' || (t as any).tipo === 'mimica') && !(t as any).validado) return;
     // El turno de palabras se cierra con su propio flujo (cerrarMinijuegoPalabras)
     if ((t as any).tipo === 'palabras' || (t as any).tipo === 'subasta' || (t as any).tipo === 'precio' || (t as any).tipo === 'ubicaciones') return;
+    // Verdadero o falso: los turnos de sus minirondas se gestionan en su propio bloque
+    if ((t as any).tipo === 'vof') { this.cerrarTurnoVof(sala, est); return; }
     est.resultados.push({ ronda: t.ronda, equipoId: t.equipoId, tipo: t.tipo, aciertos: t.aciertos, errores: t.errores });
     est.aciertosTotales[t.equipoId] = (est.aciertosTotales[t.equipoId] || 0) + t.aciertos;
 
@@ -2168,6 +2177,50 @@ export class SalaService {
     }
     est.ronda += 1;
     // Empieza el equipo que no empezó la ronda anterior
+    this.abrirTurnoMinijuego(sala, est, equipos[(est.ronda - 1) % equipos.length]);
+  }
+
+  /** Verdadero o falso: cada turno suma a su equipo; cuando han jugado todos los equipos en la minironda, pasa a la siguiente. Al completar las N minirondas se cierra la ronda global (un punto al mejor equipo). */
+  private cerrarTurnoVof(sala: Sala, est: EstadoMinijuegos): void {
+    const t: any = est.turno!;
+    const V: any = (est as any).vofCiclo || { interna: 1, total: 1 };
+    // Firebase elimina los objetos y listas vacíos: se restauran aquí
+    V.jugoEnRonda = V.jugoEnRonda || [];
+    V.acum = V.acum || {};
+    V.acum[t.equipoId] = V.acum[t.equipoId] || { aciertos: 0, errores: 0 };
+    V.acum[t.equipoId].aciertos += t.aciertos;
+    V.acum[t.equipoId].errores += t.errores;
+    est.aciertosTotales[t.equipoId] = (est.aciertosTotales[t.equipoId] || 0) + t.aciertos;
+    V.jugoEnRonda = [...(V.jugoEnRonda || []), t.equipoId];
+    (est as any).vofCiclo = V;
+    const equipos = est.equiposOrden;
+    const pendiente = equipos.find(e => !V.jugoEnRonda.includes(e));
+    if (pendiente) { this.abrirTurnoMinijuego(sala, est, pendiente); return; }
+    if (V.interna < V.total) {
+      V.interna += 1;
+      V.jugoEnRonda = [];
+      (est as any).vofCiclo = V;
+      this.abrirTurnoMinijuego(sala, est, equipos[0]);
+      return;
+    }
+    // Bloque completo: se registra y suma el punto de la ronda global
+    const resumen = equipos.map(e => ({ equipoId: e, aciertos: V.acum[e]?.aciertos || 0, errores: V.acum[e]?.errores || 0 }));
+    resumen.forEach(r => est.resultados.push({ ronda: est.ronda, equipoId: r.equipoId, tipo: 'vof' as any, aciertos: r.aciertos, errores: r.errores }));
+    const [a, b] = [...resumen].sort((x, y) => (y.aciertos - x.aciertos) || (x.errores - y.errores));
+    console.log('[VoF] cierre de bloque ' + JSON.stringify({ resumen, puntosAntes: est.puntos }));
+    if (equipos.length === 1) {
+      if (a.aciertos >= 1) est.puntos[a.equipoId] = (est.puntos[a.equipoId] || 0) + 1;
+    } else if (a.aciertos !== b.aciertos || a.errores !== b.errores) {
+      est.puntos[a.equipoId] = (est.puntos[a.equipoId] || 0) + 1;
+    }
+    delete (est as any).vofCiclo;
+    est.turno = null;
+    if (est.ronda >= est.totalRondas) {
+      est.fase = 'terminado';
+      this.determinarGanadorMinijuegos(est);
+      return;
+    }
+    est.ronda += 1;
     this.abrirTurnoMinijuego(sala, est, equipos[(est.ronda - 1) % equipos.length]);
   }
 
@@ -2211,7 +2264,7 @@ export class SalaService {
       (est as any).rankingCfg = { banco: bancoRanking };
       (est as any).dibujoCfg = { banco: bancoDibujo };
       (est as any).mimicaCfg = { banco: bancoMimica };
-      (est as any).vofCfg = { banco: bancoVof };
+      (est as any).vofCfg = { banco: bancoVof, rondas: Math.min(20, Math.max(1, Math.round(Number(rondasVof)) || 3)) };
       (est as any).juegosElegidos = [...juegos];
       (est as any).palabrasCfg = configPalabras || (est as any).palabrasCfg || { rondas: 3, tiempoSeg: 45, numLetras: 10, dificultad: 'facil' };
       (est as any).subastaCfg = configSubasta || (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
@@ -2220,16 +2273,7 @@ export class SalaService {
       (est as any).palabrasUsadas = [];
       const elegidos = (juegos || []).filter(j => TIPOS_MINIJUEGO.includes(j));
       if (elegidos.length === 0) return false;
-      if (elegidos.includes('vof')) {
-        // Verdadero o falso: N rondas internas exactas (una pregunta por equipo y ronda); el resto de juegos ocupa las demás rondas
-        const N = Math.min(20, Math.max(1, Math.round(Number(rondasVof)) || 3));
-        const otrosJuegos = elegidos.filter(j => j !== 'vof');
-        const resto = otrosJuegos.length ? this.tiposParaRondas(otrosJuegos, Math.max(0, est.totalRondas - N)) : [];
-        est.tiposRonda = barajar([...resto, ...Array<TipoMinijuego>(N).fill('vof')]);
-        est.totalRondas = est.tiposRonda.length;
-      } else {
-        est.tiposRonda = this.tiposParaRondas(elegidos, est.totalRondas);
-      }
+      est.tiposRonda = this.tiposParaRondas(elegidos, est.totalRondas);
       est.puntos = {};
       est.aciertosTotales = {};
       equipos.forEach(id => { est.puntos[id] = 0; est.aciertosTotales[id] = 0; });
@@ -2253,7 +2297,7 @@ export class SalaService {
       const previo = t.estadoJ ? JSON.parse(t.estadoJ) : null;
       if (previo?.resuelto) return false;
       const acierto = verdadero === (t.solucion === true);
-      if (acierto) t.aciertos += 1;
+      if (acierto) t.aciertos += 1; else t.errores += 1;
       t.estadoJ = JSON.stringify({ resuelto: true, eleccion: verdadero, acierto });
       sala.updatedAt = Date.now();
       return true;
@@ -3810,21 +3854,16 @@ export class SalaService {
       if (!esAdmin || est.fase === 'terminado') return false;
       const actuales: TipoMinijuego[] = est.tiposRonda || [];
       if (actuales.length === 0 || total < est.ronda) return false;
-      // Las rondas ya jugadas (y la en curso) no cambian. Las rondas internas de Verdadero o falso se conservan siempre: si no caben, el total crece.
-      const prefijo = actuales.slice(0, est.ronda);
-      const vofFuturas = actuales.filter(t => t === 'vof').length - prefijo.filter(t => t === 'vof').length;
-      const huecos = Math.max(total - est.ronda, vofFuturas);
-      const pool = [...new Set(actuales.filter(t => t !== 'vof'))];
-      const otras: TipoMinijuego[] = actuales.slice(est.ronda).filter(t => t !== 'vof').slice(0, huecos - vofFuturas);
-      while (otras.length < huecos - vofFuturas && pool.length) {
-        const sinUsar = pool.filter(t => !otras.includes(t));
+      const pool = [...new Set(actuales)];
+      const lista: TipoMinijuego[] = actuales.slice(0, total);
+      while (lista.length < total) {
+        const sinUsar = pool.filter(t => !lista.includes(t));
         const fuentes = sinUsar.length ? sinUsar : pool;
-        otras.push(fuentes[Math.floor(Math.random() * fuentes.length)]);
+        lista.push(fuentes[Math.floor(Math.random() * fuentes.length)]);
       }
-      const futuras = barajar([...otras, ...Array<TipoMinijuego>(vofFuturas).fill('vof')]);
-      est.tiposRonda = [...prefijo, ...futuras];
-      est.totalRondas = est.tiposRonda.length;
-      sala.rondasTotales = est.tiposRonda.length;
+      est.tiposRonda = lista;
+      est.totalRondas = total;
+      sala.rondasTotales = total;
       sala.updatedAt = Date.now();
       return true;
     });

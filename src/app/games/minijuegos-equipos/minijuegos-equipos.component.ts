@@ -14,7 +14,7 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
-  vof: { resumen: 'Cada equipo tiene una afirmación por ronda. El equipo debate en voz alta si es verdadera o falsa y el capitán decide pulsando Verdadero o Falso. Al resolver se muestra la respuesta y una explicación, y el acierto suma 1 punto. Después pasa el otro equipo.', ejemplo: 'Ejemplo: "El pulpo tiene tres corazones". El equipo duda, el capitán pulsa Verdadero y la explicación dice que dos bombean la sangre a las branquias y uno al resto del cuerpo: acierto, +1 punto.' },
+  vof: { resumen: 'Esta ronda tiene varias minirondas (las que marques en Rondas internas). En cada minironda, cada equipo recibe una afirmación. El equipo debate en voz alta si es verdadera o falsa y el capitán decide pulsando Verdadero o Falso. Al resolver se muestra la respuesta y una explicación, y el acierto suma 1 punto. Después pasa el otro equipo.', ejemplo: 'Ejemplo: "El pulpo tiene tres corazones". El equipo duda, el capitán pulsa Verdadero y la explicación dice que dos bombean la sangre a las branquias y uno al resto del cuerpo: acierto, +1 punto.' },
   mimica: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la representa con mímica: sin hablar y sin señalar objetos. Todos ven la categoría y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos. Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán finge que pela una patata con un cuchillo imaginario, categoría Acción... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 1 punto). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   ranking: { resumen: 'Cada equipo juega por turnos, sin cronómetro. Aparece un criterio (por ejemplo, la altura de edificios famosos) y varios elementos desordenados, cada uno con una pista. El equipo debate en voz alta y el capitán coloca los elementos hasta ponerlos en orden. Cuando lo tiene, pulsa Resolver etapa: cada elemento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 elementos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: criterio "Altura de edificios famosos (de más alto a más bajo)": Empire State (443 m), Torre Eiffel (330 m) y Big Ben (96 m). Si colocáis bien 2 de 3, sumáis 2 puntos.' },
@@ -795,6 +795,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
             <div *ngSwitchCase="'vof'" class="space-y-3">
               <div class="text-center text-base font-black text-amber-300">Categoría: {{ vofPanel?.categoria }}</div>
+              <div class="text-center text-xs text-slate-300">Minironda {{ est?.turno?.interna }} de {{ est?.turno?.internas }}</div>
               <div class="text-center bg-slate-950 border-2 border-cyan-400 text-white font-black text-lg sm:text-xl rounded-2xl py-5 px-3">{{ vofPanel?.afirmacion }}</div>
               <div *ngIf="!vofResuelto" class="text-center text-xs text-slate-300">{{ esCapitan ? 'Tu equipo debate. Tú decides: ¿verdadero o falso?' : 'Debatid en voz alta. El capitán decide.' }}</div>
               <div *ngIf="esCapitan && !vofResuelto && est?.turno?.iniciado" class="grid grid-cols-2 gap-2">
@@ -808,7 +809,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
               </div>
               <button *ngIf="vofResuelto && esCapitan" (click)="siguienteVof()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
               <button *ngIf="isAdmin" (click)="siguienteVof()" class="w-full bg-rose-600 text-white font-black py-2 rounded-lg text-xs">{{ vofResuelto ? 'Pasar (admin)' : 'Saltar sin puntuar (admin)' }}</button>
-              <div class="text-xs text-slate-300 text-center">Una afirmación por equipo y ronda. Cada acierto suma 1 punto.</div>
+              <div class="text-xs text-slate-300 text-center">Cada equipo responde una afirmación por minironda. Cada acierto suma 1 punto.</div>
             </div>
 
             <div *ngSwitchCase="'linea'" class="space-y-3">

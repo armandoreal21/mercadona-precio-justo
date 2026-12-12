@@ -41,7 +41,7 @@ import { UbicacionesComponent } from '../../games/ubicaciones/ubicaciones.compon
               <span>Clasificación</span>
             </button>
             <div class="text-right">
-              <div class="text-sm">Ronda {{ (sala.rondaActual ?? 0) }} / {{ sala.rondasTotales }}</div>
+              <div class="text-sm">Ronda {{ rondaMostrada() }} / {{ totalMostrado() }}</div>
               <div class="text-xs text-slate-400">Participantes: {{ sala.jugadores.length || 0 }}</div>
             </div>
           </div>
@@ -217,7 +217,7 @@ import { UbicacionesComponent } from '../../games/ubicaciones/ubicaciones.compon
         </ng-container>
 
         <!-- Admin End of Game Quick Actions (when room reached final round) -->
-        <div *ngIf="isCurrentAdmin() && ((sala.rondaActual ?? 0) + 1) >= (sala.rondasTotales ?? 0)"
+        <div *ngIf="isCurrentAdmin() && finDePartida()"
              class="mt-6 p-4 bg-slate-900 rounded-2xl border border-slate-700">
           <div class="text-sm text-slate-300 font-semibold mb-2">Fin de la partida</div>
           <div class="flex gap-2 flex-col sm:flex-row">
@@ -436,6 +436,29 @@ export class SalaShellComponent implements OnInit, OnDestroy {
     if (!this.isCurrentAdmin() || !this.currentName) return;
     await this.salaService.reiniciarSalidasMinijuego(this.codigo, this.currentName);
     this.refreshSala();
+  }
+
+  /** Minijuegos por equipos llevan su propia ronda (estadoMinijuegos); el resto usa los contadores de la sala. */
+  private estadoMinijuegosActual(): any | null {
+    return this.sala?.tipoJuego === 'minijuegos-equipos' ? (this.sala as any)?.estadoMinijuegos ?? null : null;
+  }
+
+  rondaMostrada(): number {
+    const e = this.estadoMinijuegosActual();
+    if (e) return e.fase === 'esperando' ? 0 : (e.ronda ?? 0);
+    return this.sala?.rondaActual ?? 0;
+  }
+
+  totalMostrado(): number {
+    const e = this.estadoMinijuegosActual();
+    if (e) return e.totalRondas ?? this.sala?.rondasTotales ?? 0;
+    return this.sala?.rondasTotales ?? 0;
+  }
+
+  finDePartida(): boolean {
+    const e = this.estadoMinijuegosActual();
+    if (e) return e.fase === 'terminado';
+    return ((this.sala?.rondaActual ?? 0) + 1) >= (this.sala?.rondasTotales ?? 0);
   }
 
   /** Salidas del navegador de un jugador en el minijuego (0 y 0 si no ha salido). */
