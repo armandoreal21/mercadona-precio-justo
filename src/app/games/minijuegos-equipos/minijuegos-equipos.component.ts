@@ -14,8 +14,9 @@ interface LineaMetro { tipo: 'linea' | 'hecho'; color?: string; estaciones?: str
 interface CeldaMapa { texto: string; clase: string; }
 
 const INSTRUCCIONES: Record<string, { resumen: string; ejemplo: string }> = {
+  vof: { resumen: 'Cada equipo tiene una afirmación por ronda. El equipo debate en voz alta si es verdadera o falsa y el capitán decide pulsando Verdadero o Falso. Al resolver se muestra la respuesta y una explicación, y el acierto suma 1 punto. Después pasa el otro equipo.', ejemplo: 'Ejemplo: "El pulpo tiene tres corazones". El equipo duda, el capitán pulsa Verdadero y la explicación dice que dos bombean la sangre a las branquias y uno al resto del cuerpo: acierto, +1 punto.' },
   mimica: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la representa con mímica: sin hablar y sin señalar objetos. Todos ven la categoría y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos. Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán finge que pela una patata con un cuchillo imaginario, categoría Acción... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
-  dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 2 puntos). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
+  dibujo: { resumen: 'El capitán recibe una frase conocida (refrán, película o frase famosa) y la dibuja en el lienzo. Todos ven el dibujo y la categoría, y el equipo intenta adivinarla. Cuando la adivinan, el capitán pulsa Siguiente: cuenta como acierto pendiente y sale otra frase. Borrar dibujo limpia el lienzo. Al acabar el tiempo, el capitán del otro equipo revisa cada acierto y desmarca los que no sean válidos (cada válido suma 1 punto). Luego juega el otro equipo.', ejemplo: 'Ejemplo: el capitán dibuja una casa con una ola y un sol, categoría Refrán: "Camarón que se duerme"... el equipo lo adivina, el capitán pulsa Siguiente y el rival lo deja marcado como válido.' },
   ranking: { resumen: 'Cada equipo juega por turnos, sin cronómetro. Aparece un criterio (por ejemplo, la altura de edificios famosos) y varios elementos desordenados, cada uno con una pista. El equipo debate en voz alta y el capitán coloca los elementos hasta ponerlos en orden. Cuando lo tiene, pulsa Resolver etapa: cada elemento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 elementos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: criterio "Altura de edificios famosos (de más alto a más bajo)": Empire State (443 m), Torre Eiffel (330 m) y Big Ben (96 m). Si colocáis bien 2 de 3, sumáis 2 puntos.' },
   linea: { resumen: 'Cada equipo juega por turnos, sin cronómetro. El capitán ve los eventos desordenados (todos los ven) y los coloca de más antiguo a más reciente con las flechas. Cuando lo tiene, pulsa Resolver: cada evento bien colocado suma 1 punto. Luego pasa a la siguiente etapa: 3 eventos, después 4 y por último 5. Al terminar, le toca al otro equipo.', ejemplo: 'Ejemplo: 1492 (Colón) va antes que 1605 (El Quijote), que va antes que 1969 (la Luna). Si colocas bien 2 de 3, sumas 2 puntos.' },
   secuencia: { resumen: 'En pantalla aparece una fila de símbolos. Cada símbolo tiene un valor del 0 al 9, que el equipo recibe en sus pistas. Hay que traducir la fila a números, uno por símbolo, y escribirlos seguidos.', ejemplo: 'Ejemplo: pantalla ⬡ ✦ ⬡ · pistas: "⬡ vale 4" y "✦ vale 7" → respuesta: 474.' },
@@ -588,6 +589,12 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   </label>
                 </div>
 
+                <div *ngIf="juegosMarcados[j] && j === 'vof'" class="pl-6 grid grid-cols-2 gap-2 text-xs">
+                  <label class="flex flex-col gap-1 text-slate-300">Rondas internas
+                    <select [(ngModel)]="rondasVofBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
+                  </label>
+                </div>
+
                 <div *ngIf="juegosMarcados[j] && j === 'ubicaciones'" class="pl-6 grid grid-cols-2 gap-2 text-xs">
                   <label class="flex flex-col gap-1 text-slate-300">Rondas internas
                     <select [(ngModel)]="ubicacionesRondasBorrador" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white"><option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option><option [ngValue]="4">4</option><option [ngValue]="5">5</option></select>
@@ -701,7 +708,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         </div>
 
         <!-- Panel: lo ve el capitán activo y el equipo que observa -->
-        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'ranking' || t.tipo === 'dibujo' || t.tipo === 'mimica' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+        <div *ngIf="(puedeVerPanel() || t.tipo === 'palabra' || t.tipo === 'linea' || t.tipo === 'ranking' || t.tipo === 'dibujo' || t.tipo === 'mimica' || t.tipo === 'vof' || t.tipo === 'ubicaciones') && !(esCapitan && t.tipo === 'palabra')" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs uppercase text-slate-400 tracking-wider">Panel</div>
           <ng-container [ngSwitch]="t.tipo">
             <div *ngSwitchCase="'dibujo'" class="space-y-3">
@@ -784,6 +791,24 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 <button *ngIf="dibPuedeValidar" [disabled]="!dibConfirmarListo" (click)="dibConfirmarValidacion()" class="w-full bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-black py-2 rounded-lg text-xs">{{ dibConfirmarListo ? 'Confirmar validación' : 'Espera un momento para validar…' }}</button>
               </div>
               <div class="text-xs text-slate-300 text-center">Cada Siguiente cuenta como acierto. El rival desmarca los que no sean válidos. Cada válido suma 1 punto.</div>
+            </div>
+
+            <div *ngSwitchCase="'vof'" class="space-y-3">
+              <div class="text-center text-base font-black text-amber-300">Categoría: {{ vofPanel?.categoria }}</div>
+              <div class="text-center bg-slate-950 border-2 border-cyan-400 text-white font-black text-lg sm:text-xl rounded-2xl py-5 px-3">{{ vofPanel?.afirmacion }}</div>
+              <div *ngIf="!vofResuelto" class="text-center text-xs text-slate-300">{{ esCapitan ? 'Tu equipo debate. Tú decides: ¿verdadero o falso?' : 'Debatid en voz alta. El capitán decide.' }}</div>
+              <div *ngIf="esCapitan && !vofResuelto && est?.turno?.iniciado" class="grid grid-cols-2 gap-2">
+                <button (click)="responderVof(true)" class="bg-emerald-500 text-slate-950 font-black py-3 rounded-xl">✅ Verdadero</button>
+                <button (click)="responderVof(false)" class="bg-rose-500 text-slate-950 font-black py-3 rounded-xl">❌ Falso</button>
+              </div>
+              <div *ngIf="vofResuelto" class="text-center space-y-2 bg-slate-950 border border-slate-700 rounded-xl p-3">
+                <div class="text-lg font-black" [class.text-emerald-300]="vofAcerto" [class.text-rose-400]="!vofAcerto">{{ vofAcerto ? '✅ Acierto: +1 punto' : '❌ Fallo' }}</div>
+                <div class="text-sm text-white">La respuesta es: <strong>{{ vofPanel?.respuesta ? 'Verdadero' : 'Falso' }}</strong></div>
+                <div class="text-xs text-slate-300">{{ vofPanel?.explicacion }}</div>
+              </div>
+              <button *ngIf="vofResuelto && esCapitan" (click)="siguienteVof()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-lg text-xs">Siguiente →</button>
+              <button *ngIf="isAdmin" (click)="siguienteVof()" class="w-full bg-rose-600 text-white font-black py-2 rounded-lg text-xs">{{ vofResuelto ? 'Pasar (admin)' : 'Saltar sin puntuar (admin)' }}</button>
+              <div class="text-xs text-slate-300 text-center">Una afirmación por equipo y ronda. Cada acierto suma 1 punto.</div>
             </div>
 
             <div *ngSwitchCase="'linea'" class="space-y-3">
@@ -1416,7 +1441,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
 
         <!-- Equipo activo: el capitán responde, los ayudantes ven su pista -->
         <ng-container *ngIf="enEquipoActivo">
-          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'mimica' && t.tipo !== 'linea' && t.tipo !== 'ranking' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+          <div *ngIf="esCapitan && t.tipo !== 'mapa' && t.tipo !== 'cableado' && t.tipo !== 'fraude' && t.tipo !== 'reactor' && t.tipo !== 'puntero' && t.tipo !== 'semaforo' && t.tipo !== 'barco' && t.tipo !== 'cocina' && t.tipo !== 'grua' && t.tipo !== 'quien' && t.tipo !== 'simon' && t.tipo !== 'secuencia' && t.tipo !== 'palabra' && t.tipo !== 'dibujo' && t.tipo !== 'mimica' && t.tipo !== 'vof' && t.tipo !== 'linea' && t.tipo !== 'ranking' && !esInteractivo(t.tipo)" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
             <div class="text-xs text-emerald-300 font-bold">Eres el capitán: escribe la respuesta cuando tu equipo te la dé.</div>
             <input [(ngModel)]="respuesta" (keyup.enter)="enviar()" [placeholder]="placeholderRespuesta(t.tipo)"
                    class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
@@ -1685,9 +1710,10 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   /** Agrupa los minijuegos del desplegable: con capitán, debate de equipo con capitán que decide, y todo el equipo a la vez. */
   readonly gruposJuegos: { id: string; titulo: string; juegos: any[] }[] = [
     { id: 'capitan', titulo: '👑 Con capitán (el equipo le da pistas)', juegos: this.ordenarConPendientes(['secuencia', 'cableado', 'mapa', 'metro', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon']) },
-    { id: 'debate', titulo: '🗣️ Todo el equipo debate, el capitán decide', juegos: this.ordenarAlfabetico(['palabra', 'linea', 'ranking']) },
+    { id: 'debate', titulo: '🗣️ Todo el equipo debate, el capitán decide', juegos: this.ordenarAlfabetico(['palabra', 'linea', 'ranking', 'vof']) },
     { id: 'equipo', titulo: '👥 Todo el equipo a la vez', juegos: this.ordenarAlfabetico(['dibujo', 'mimica', 'palabras', 'subasta', 'ubicaciones', 'precio']) }
   ];
+  rondasVofBorrador = 3;
   gruposAbiertos: Record<string, boolean> = { capitan: false, debate: false, equipo: false };
   readonly sinJuegos: any[] = [];
   toggleGrupo(id: string): void {
@@ -2254,6 +2280,42 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (!this.sala || !this.currentName) return;
     this.dibDecisiones = [];
     await this.salaService.validarDibujo(this.sala.codigo, this.currentName);
+  }
+
+  get vofPanel(): any {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'vof' ? t.panel : null;
+  }
+
+  get vofEstado(): any {
+    const t: any = this.est?.turno;
+    return t && t.tipo === 'vof' && t.estadoJ ? JSON.parse(t.estadoJ) : null;
+  }
+
+  get vofResuelto(): boolean {
+    return !!this.vofEstado?.resuelto;
+  }
+
+  get vofAcerto(): boolean {
+    return !!this.vofEstado?.acierto;
+  }
+
+  responderVof(verdadero: boolean): void {
+    if (!this.sala) return;
+    this.salaService.responderVofMinijuego(this.sala.codigo, this.currentName || '', verdadero);
+  }
+
+  siguienteVof(): void {
+    if (!this.sala) return;
+    this.salaService.avanzarVofMinijuego(this.sala.codigo, this.currentName || '');
+  }
+
+  async cargarBancoVof(): Promise<any[]> {
+    try {
+      return await firstValueFrom(this.http.get<any[]>('assets/vof/banco.json'));
+    } catch {
+      return [];
+    }
   }
 
   async cargarBancoMimica(): Promise<any[]> {
@@ -4033,6 +4095,11 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     const catalogoPrecio = elegidos.includes('precio') ? await this.cargarPoolPrecio(Number(this.rondasPrecioBorrador)) : [];
     const bancoDibujo = elegidos.includes('dibujo') ? await this.cargarBancoDibujo() : [];
     const bancoMimica = elegidos.includes('mimica') ? await this.cargarBancoMimica() : [];
+    const bancoVof = elegidos.includes('vof') ? await this.cargarBancoVof() : [];
+    if (elegidos.includes('vof') && bancoVof.length < 5) {
+      this.error = 'El banco de Verdadero o falso tiene menos de 5 afirmaciones.';
+      return;
+    }
     const bancoRanking = elegidos.includes('ranking') ? await this.cargarBancoRanking() : [];
     if (elegidos.includes('ranking') && bancoRanking.length < 5) {
       this.error = 'El banco del Ranking consensuado tiene menos de 5 elementos.';
@@ -4043,7 +4110,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
       this.error = `Solo hay ${eventosLinea.length} eventos entre ${this.anioDesdeLineaBorrador} y ${this.anioHastaLineaBorrador}. Amplía el rango (hacen falta al menos 5).`;
       return;
     }
-    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo, bancoRanking, bancoMimica);
+    const ok = await this.salaService.iniciarMinijuegos(this.sala.codigo, { ...this.capitanBorrador }, Number(this.segundosBorrador), elegidos, this.mostrarMetaBorrador, { rondas: Number(this.rondasPalabrasBorrador), tiempoSeg: Number(this.tiempoPalabrasBorrador), numLetras: Number(this.numLetrasPalabrasBorrador), dificultad: this.dificultadPalabrasBorrador, catalogo: catalogoPal }, { rondas: Number(this.rondasSubastaBorrador), tiempoSeg: Number(this.tiempoSubastaBorrador), dificultad: this.dificultadSubastaBorrador, catalogo: catalogoSub }, { rondas: Number(this.rondasPrecioBorrador), tiempoSeg: Number(this.tiempoPrecioBorrador), productos: catalogoPrecio }, this.penalizacionSimonBorrador ? 5 : 0, eventosLinea, bancoDibujo, bancoRanking, bancoMimica, bancoVof, Number(this.rondasVofBorrador));
     if (!ok) { this.error = 'No se pudo iniciar la partida. Revisa los capitanes.'; return; }
     const ajustadas = await this.salaService.ajustarRondasMinijuegos(this.sala.codigo, this.currentName || '', Number(this.rondasMinijuegos));
     if (!ajustadas) this.error = 'La partida ha empezado, pero no se pudo ajustar el número de rondas.';

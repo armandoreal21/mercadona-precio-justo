@@ -1,6 +1,6 @@
 import { TipoMinijuego } from '../../core/models/sala.model';
 
-export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones', 'ranking', 'mimica'];
+export const TIPOS_MINIJUEGO: TipoMinijuego[] = ['secuencia', 'cableado', 'mapa', 'metro', 'palabra', 'pinta', 'mezcla', 'balanza', 'fraude', 'reactor', 'puntero', 'barco', 'cocina', 'grua', 'quien', 'simon', 'palabras', 'subasta', 'precio', 'linea', 'dibujo', 'ubicaciones', 'ranking', 'mimica', 'vof'];
 
 export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   secuencia: '🔣 Símbolos en secuencia',
@@ -31,6 +31,7 @@ export const NOMBRE_MINIJUEGO: Record<TipoMinijuego, string> = {
   linea: '🕰️ Línea de tiempo',
   dibujo: '🎨 Dibújalo',
   mimica: '🎭 Mímica',
+  vof: '✅ Verdadero o falso',
   ubicaciones: '📍 Ubicaciones',
   ranking: '📊 Adivina el orden'
 };
@@ -99,6 +100,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'ranking': return generarRanking(L, n, usadas, catalogo);
     case 'dibujo': return generarDibujo(L, n, usadas, catalogo);
     case 'mimica': return generarDibujo(L, n, usadas, catalogo);
+    case 'vof': return generarVof(L, n, usadas, catalogo);
   }
 }
 
@@ -2104,9 +2106,22 @@ export function generarDibujo(L: number, n: number, usadas: string[] = [], banco
   };
 }
 
+/** Verdadero o falso: una afirmación al azar del banco. El capitán decide; la respuesta se revela al resolver. */
+export function generarVof(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
+  const libres = banco.filter(b => !usadas.includes(b.id));
+  const pool = libres.length ? libres : banco;
+  if (!pool.length) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+  const item = pick(pool);
+  return {
+    panel: { id: item.id, categoria: item.categoria, afirmacion: item.afirmacion, respuesta: item.respuesta, explicacion: item.explicacion },
+    pistas: Array.from({ length: n }, () => ''),
+    solucion: item.respuesta
+  };
+}
+
 /** Comprueba la respuesta según el tipo de puzle. */
 export function validarRespuesta(tipo: TipoMinijuego, solucion: any, respuesta: string): boolean {
-  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'ranking' || tipo === 'dibujo' || tipo === 'mimica') return false; // se decide con botones, no con respuesta escrita
+  if (tipo === 'fraude' || tipo === 'reactor' || tipo === 'puntero' || tipo === 'semaforo' || tipo === 'barco' || tipo === 'cocina' || tipo === 'grua' || tipo === 'quien' || tipo === 'simon' || tipo === 'linea' || tipo === 'ranking' || tipo === 'dibujo' || tipo === 'mimica' || tipo === 'vof') return false; // se decide con botones, no con respuesta escrita
   const texto = (respuesta || '').trim();
   switch (tipo) {
     case 'secuencia':
