@@ -56,6 +56,9 @@ import { anadirCancion, duracionOGuion, extraerVideoId } from './karaoke.logic';
               <div class="text-sm font-semibold leading-tight line-clamp-2" [title]="r.titulo">{{ r.titulo }}</div>
               <div *ngIf="r.canal" class="text-[11px] text-slate-400 mt-0.5 truncate">{{ r.canal }}</div>
               <div *ngIf="detalle(r)" class="text-[11px] text-slate-500">{{ detalle(r) }}</div>
+              <div *ngIf="r.bloqueado" class="text-[11px] text-amber-300 mt-0.5 leading-snug">
+                ⚠ YouTube no deja reproducirlo aquí. Puedes añadirla: al llegar su turno se ofrecerá verla en YouTube.
+              </div>
               <div *ngIf="r.sinTitulo" class="text-[10px] text-amber-300 mt-0.5">No se pudo leer el título; se completará al reproducirla.</div>
               <div *ngIf="veces(r) > 0" class="text-[10px] text-cyan-300 mt-0.5">Ya está en la cola ({{ veces(r) }})</div>
             </div>

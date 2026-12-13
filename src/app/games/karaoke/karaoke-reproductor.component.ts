@@ -9,9 +9,12 @@ import { KaraokeControlesComponent } from './karaoke-controles.component';
 import { KaraokeQrComponent } from './karaoke-qr.component';
 import {
   PAUSA_ENTRE_CANCIONES_SEG, cancionActual, completarDatosCancion, empezarTrasIntermedio, formatearDuracion,
-  marcarErrorCancion, miniaturaYoutube, terminadaCancion
+  marcarErrorCancion, miniaturaYoutube, reintentarCancion, resumenPendiente, saltarCancionConError, terminadaCancion
 } from './karaoke.logic';
 import { MOTIVOS_ERROR, cargarApiYoutube } from './youtube-api';
+
+/** Segundos que se espera, con las opciones a la vista, antes de pasar sola a la siguiente canción si una no se puede reproducir. */
+const SEGUNDOS_ANTES_DE_SALTAR_FALLO = 20;
 
 /**
  * Pantalla del karaoke (TV o tablet): reproduce el vídeo de YouTube de la canción actual y obedece al estado compartido.
@@ -63,6 +66,26 @@ import { MOTIVOS_ERROR, cargarApiYoutube } from './youtube-api';
             <span class="text-xs text-slate-300">El navegador necesita un toque para activar el sonido</span>
           </button>
 
+          <!-- Vídeo que YouTube no deja reproducir fuera de su web -->
+          <div *ngIf="falloActual && actual" class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-4 text-center bg-slate-950/95">
+            <div class="text-4xl">⚠️</div>
+            <div class="text-lg sm:text-2xl font-black">No se puede reproducir aquí</div>
+            <div class="text-sm sm:text-base text-slate-200 max-w-2xl line-clamp-2">«{{ actual.titulo }}»</div>
+            <div class="text-xs sm:text-sm text-rose-300 max-w-xl">{{ actual.error }}</div>
+            <div class="flex flex-wrap justify-center gap-2 mt-1">
+              <button type="button" (click)="abrirEnYoutube(); $event.stopPropagation()"
+                      class="px-4 h-11 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black active:scale-95">▶ Ver en YouTube ↗</button>
+              <button type="button" (click)="reintentarFallo(); $event.stopPropagation()"
+                      class="px-4 h-11 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold active:scale-95">↻ Reintentar</button>
+              <button type="button" (click)="saltarFallo(); $event.stopPropagation()"
+                      class="px-4 h-11 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black active:scale-95">⏭ Siguiente</button>
+            </div>
+            <div class="text-xs text-slate-400">
+              <ng-container *ngIf="cuentaFallo > 0; else sinCuentaFallo">Pasando a la siguiente en {{ cuentaFallo }} s</ng-container>
+              <ng-template #sinCuentaFallo>Cuando termines de cantarla en YouTube, pulsa «Siguiente»</ng-template>
+            </div>
+          </div>
+
           <!-- Pausa -->
           <div *ngIf="estado.fase === 'pausado' && !bloqueado" class="absolute inset-0 z-20 flex items-center justify-center bg-black/40 pointer-events-none">
             <span class="text-7xl drop-shadow-lg">⏸</span>
@@ -70,15 +93,30 @@ import { MOTIVOS_ERROR, cargarApiYoutube } from './youtube-api';
 
           <!-- Información de la canción y barra superior -->
           <div *ngIf="enCancion && actual" class="absolute top-0 inset-x-0 z-20 p-3 sm:p-4 bg-gradient-to-b from-black/80 to-transparent transition-opacity duration-300"
-               [class.opacity-0]="!controlesVisibles && estado.fase === 'reproduciendo'">
+               [class.opacity-0]="!cine && !controlesVisibles && estado.fase === 'reproduciendo'">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <div class="text-sm sm:text-lg font-bold leading-tight line-clamp-1">{{ actual.titulo }}</div>
-                <div class="text-xs sm:text-sm text-yellow-300">🎤 {{ actual.anadidaPor || 'Anónimo' }}</div>
+                <div class="text-sm sm:text-lg font-bold leading-tight line-clamp-1">{{ actual.titulo }}<span *ngIf="cine" class="font-medium text-yellow-300/90"> · 🎤 {{ actual.anadidaPor || 'Anónimo' }}</span></div>
+                <div *ngIf="!cine" class="text-xs sm:text-sm text-yellow-300">🎤 {{ actual.anadidaPor || 'Anónimo' }}</div>
               </div>
               <div *ngIf="cine" class="text-right shrink-0">
                 <div class="text-[10px] text-slate-300 uppercase tracking-wider">Sala</div>
                 <div class="font-mono font-black text-cyan-300 tracking-widest">{{ codigo }}</div>
+              </div>
+            </div>
+
+            <!-- Resumen de la cola (solo en pantalla completa y siempre visible) -->
+            <div *ngIf="cine" class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-white/15 tabular-nums">Por cantar <strong>{{ resumen.restantes }}</strong></span>
+                <span class="px-2 py-0.5 rounded-full bg-white/15 tabular-nums">~<strong>{{ resumen.minutos }}</strong> min</span>
+              </div>
+              <div class="min-w-0 flex-1 basis-56 flex items-baseline gap-2">
+                <span class="text-[10px] uppercase tracking-widest text-cyan-300 font-bold shrink-0">Siguiente</span>
+                <ng-container *ngIf="proxima; else sinSiguiente">
+                  <span class="font-semibold truncate">{{ proxima.titulo }}</span>
+                </ng-container>
+                <ng-template #sinSiguiente><span class="text-slate-300">Nadie más en la cola</span></ng-template>
               </div>
             </div>
           </div>
@@ -90,11 +128,6 @@ import { MOTIVOS_ERROR, cargarApiYoutube } from './youtube-api';
             <div class="text-xs text-yellow-300">🎤 {{ proxima.anadidaPor || 'Anónimo' }}</div>
           </div>
 
-          <!-- Error de reproducción -->
-          <div *ngIf="mensajeError" class="absolute top-16 left-1/2 -translate-x-1/2 z-30 max-w-[90%] bg-rose-900/90 border border-rose-500 text-rose-100 text-sm rounded-xl px-4 py-2 text-center">
-            {{ mensajeError }}
-          </div>
-
           <!-- No cargó la API de YouTube -->
           <div *ngIf="errorApi" class="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950 text-center p-4">
             <div class="text-4xl">📡</div>
@@ -104,7 +137,7 @@ import { MOTIVOS_ERROR, cargarApiYoutube } from './youtube-api';
           </div>
 
           <!-- Barra inferior: progreso, controles (en pantalla grande) y botón de pantalla completa -->
-          <div *ngIf="enCancion" class="absolute bottom-0 inset-x-0 z-20 transition-opacity duration-300"
+          <div *ngIf="enCancion" class="absolute bottom-0 inset-x-0 z-[35] transition-opacity duration-300"
                [class.opacity-0]="!controlesVisibles && estado.fase === 'reproduciendo'">
             <div class="bg-gradient-to-t from-black/85 to-transparent px-3 sm:px-4 pt-6 pb-2 flex flex-col gap-2">
               <div *ngIf="cine" class="flex justify-center">
@@ -146,7 +179,7 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
   controlesVisibles = true;
   bloqueado = false;
   errorApi = false;
-  mensajeError: string | null = null;
+  cuentaFallo = 0;
   transcurrido = 0;
   duracion = 0;
   cuenta = 0;
@@ -164,7 +197,8 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
   private temporizadorCuenta: any = null;
   private temporizadorControles: any = null;
   private temporizadorAutoplay: any = null;
-  private temporizadorError: any = null;
+  private temporizadorFallo: any = null;
+  private claveFallo = '';
   private sondeo: any = null;
   private wakeLock: any = null;
   private destruido = false;
@@ -179,6 +213,19 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
   get proxima(): CancionKaraoke | null {
     const i = this.estado.indice + 1;
     return i >= 0 && i < this.estado.cola.length ? this.estado.cola[i] : null;
+  }
+
+  /** Resumen de lo que queda: canciones tras la actual y minutos (restando lo ya sonado de la actual). */
+  get resumen(): { restantes: number; minutos: number } {
+    const r = resumenPendiente(this.estado);
+    const restantes = Math.max(0, r.canciones - (this.enCancion ? 1 : 0));
+    const seg = Math.max(0, r.segundos - (this.enCancion ? this.transcurrido : 0));
+    return { restantes, minutos: Math.ceil(seg / 60) };
+  }
+
+  /** La canción actual tiene un error de reproducción y se espera decisión (o el salto automático). */
+  get falloActual(): boolean {
+    return this.enCancion && !!this.actual?.error;
   }
 
   get enCancion(): boolean {
@@ -212,13 +259,15 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
     if (!this.navegador) return;
     if (cambios['estado'] || cambios['silenciar']) {
       this.sincronizarCuenta();
+      this.sincronizarFallo();
       this.aplicar();
     }
   }
 
   ngOnDestroy(): void {
     this.destruido = true;
-    [this.temporizadorCuenta, this.temporizadorControles, this.temporizadorAutoplay, this.temporizadorError].forEach(t => t && clearTimeout(t));
+    [this.temporizadorCuenta, this.temporizadorControles, this.temporizadorAutoplay].forEach(t => t && clearTimeout(t));
+    if (this.temporizadorFallo) clearInterval(this.temporizadorFallo);
     if (this.sondeo) clearInterval(this.sondeo);
     try { this.player?.destroy?.(); } catch (e) { /* ya destruido */ }
     try { this.wakeLock?.release?.(); } catch (e) { /* sin wake lock */ }
@@ -280,9 +329,6 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
     const c = this.actual;
     if (!c || this.videoCargado !== c.videoId) return;
     const motivo = MOTIVOS_ERROR[codigoError] || 'Error al reproducir el vídeo';
-    this.mensajeError = `«${c.titulo}»: ${motivo}. Pasando a la siguiente…`;
-    if (this.temporizadorError) clearTimeout(this.temporizadorError);
-    this.temporizadorError = setTimeout(() => (this.mensajeError = null), 7000);
     const uid = c.uid;
     void this.salas.mutarKaraoke(this.codigo, est => marcarErrorCancion(est, uid, motivo), false);
   }
@@ -365,6 +411,7 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
       if (this.sonando()) p.pauseVideo();
       return;
     }
+    if (c.error) return; // vídeo no reproducible: no se insiste
     if (est.fase === 'reproduciendo') {
       if (!this.sonando()) p.playVideo();
     } else if (this.sonando()) {
@@ -431,6 +478,59 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
         this.empezarYa();
       }
     }, 1000);
+  }
+
+  /** Cuenta atrás para pasar sola a la siguiente cuando una canción no se puede reproducir (solo en este dispositivo). */
+  private sincronizarFallo(): void {
+    const c = this.actual;
+    const clave = this.falloActual && c ? `${c.uid}:${this.estado.inicioId}` : '';
+    if (clave === this.claveFallo) return;
+    this.claveFallo = clave;
+    if (this.temporizadorFallo) clearInterval(this.temporizadorFallo);
+    this.temporizadorFallo = null;
+    if (!clave) {
+      this.cuentaFallo = 0;
+      return;
+    }
+    this.cuentaFallo = SEGUNDOS_ANTES_DE_SALTAR_FALLO;
+    this.temporizadorFallo = setInterval(() => {
+      this.cuentaFallo -= 1;
+      if (this.cuentaFallo <= 0) {
+        clearInterval(this.temporizadorFallo);
+        this.temporizadorFallo = null;
+        this.cuentaFallo = 0;
+        this.saltarFallo();
+      }
+    }, 1000);
+  }
+
+  private detenerCuentaFallo(): void {
+    if (this.temporizadorFallo) clearInterval(this.temporizadorFallo);
+    this.temporizadorFallo = null;
+    this.cuentaFallo = 0;
+  }
+
+  abrirEnYoutube(): void {
+    const c = this.actual;
+    if (!c) return;
+    this.detenerCuentaFallo(); // se queda esperando a que se pulse «Siguiente»
+    window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(c.videoId)}`, '_blank', 'noopener');
+  }
+
+  saltarFallo(): void {
+    const c = this.actual;
+    if (!c) return;
+    const uid = c.uid;
+    this.detenerCuentaFallo();
+    void this.salas.mutarKaraoke(this.codigo, est => saltarCancionConError(est, uid), false);
+  }
+
+  reintentarFallo(): void {
+    const c = this.actual;
+    if (!c) return;
+    const uid = c.uid;
+    this.detenerCuentaFallo();
+    void this.salas.mutarKaraoke(this.codigo, est => reintentarCancion(est, uid), false);
   }
 
   async empezarYa(): Promise<void> {

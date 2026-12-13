@@ -292,14 +292,32 @@ export function completarDatosCancion(est: EstadoKaraoke, uid: string, datos: { 
   return cambio;
 }
 
-/** YouTube no deja reproducir el vídeo: se marca y se pasa a la siguiente. */
+/**
+ * YouTube no deja reproducir el vídeo: se marca con el motivo y se queda como canción actual,
+ * para que la pantalla ofrezca ver en YouTube, reintentar o pasar a la siguiente (o se pase sola tras unos segundos).
+ */
 export function marcarErrorCancion(est: EstadoKaraoke, uid: string, motivo: string): boolean {
   const idx = est.cola.findIndex(c => c.uid === uid);
   if (idx < 0) return false;
-  const activa = idx === est.indice && (est.fase === 'reproduciendo' || est.fase === 'pausado');
-  if (est.cola[idx].error === motivo && !activa) return false;
+  if (est.cola[idx].error === motivo) return false;
   est.cola[idx].error = motivo;
-  if (activa) avanzarConPausa(est);
+  return true;
+}
+
+/** Pasa a la siguiente si la canción actual sigue con error (idempotente: varios dispositivos pueden pedirlo). */
+export function saltarCancionConError(est: EstadoKaraoke, uid: string): boolean {
+  const c = cancionActual(est);
+  if (!c || c.uid !== uid || !c.error || !(est.fase === 'reproduciendo' || est.fase === 'pausado')) return false;
+  avanzarConPausa(est);
+  return true;
+}
+
+/** Vuelve a cargar la canción actual quitándole el error. */
+export function reintentarCancion(est: EstadoKaraoke, uid: string): boolean {
+  const c = cancionActual(est);
+  if (!c || c.uid !== uid || !c.error) return false;
+  delete c.error;
+  est.inicioId += 1;
   return true;
 }
 

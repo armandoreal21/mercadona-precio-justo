@@ -11,8 +11,9 @@ export class ErrorVideo extends Error {
   }
 }
 
-const TIEMPO_MAX_MS = 9000;
-const ESPERA_DURACION_MS = 1500;
+const TIEMPO_MAX_MS = 12000;
+// Tras leer el título se espera un poco: el error de «no se puede incrustar» llega después del título.
+const ESPERA_ERROR_MS = 2500;
 
 const MENSAJES: Record<CodigoErrorVideo, string> = {
   bloqueado: 'El propietario de ese vídeo no permite reproducirlo fuera de YouTube. Prueba con otra versión.',
@@ -32,11 +33,12 @@ export class KaraokeMetadatosService {
       return await this.viaReproductor(videoId);
     } catch (e) {
       if (e instanceof ErrorVideo) {
-        // El reproductor oculto puede dar falsos "bloqueado": se contrasta con oEmbed
-        // (que responde 200 si se puede incrustar y 401 si no). Si oEmbed no responde, se fía del reproductor.
-        const contraste = await this.viaOembed(videoId);
-        if (contraste) return contraste;
-        throw e;
+        if (e.codigo === 'no_existe') throw e;
+        // Bloqueado para incrustar: se deja añadir igualmente (la pantalla ofrecerá verlo en YouTube).
+        // Se intenta leer el título por oEmbed para mostrar la ficha completa.
+        let base: ResultadoYoutube | null = null;
+        try { base = await this.viaOembed(videoId); } catch (e2) { base = null; }
+        return { ...(base ?? this.sinDatos(videoId)), bloqueado: true };
       }
     }
     const oembed = await this.viaOembed(videoId);
@@ -108,8 +110,7 @@ export class KaraokeMetadatosService {
         if (!titulo) return;
         if (!tituloVisto) tituloVisto = { titulo, canal: String(info.author || ''), desde: Date.now() };
         const duracion = Math.round(Number(player.getDuration?.() || 0));
-        // La duración puede llegar un poco después del título
-        if (duracion > 0 || Date.now() - tituloVisto.desde > ESPERA_DURACION_MS) {
+        if (Date.now() - tituloVisto.desde >= ESPERA_ERROR_MS) {
           cerrar(() => resolve(this.resultado(videoId, tituloVisto!.titulo, tituloVisto!.canal, duracion)));
         }
       };

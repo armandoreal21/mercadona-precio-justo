@@ -12,6 +12,8 @@ export interface ResultadoYoutube {
   miniatura: string;
   /** true si no se pudo leer el título (la pantalla lo completa al reproducir). */
   sinTitulo?: boolean;
+  /** true si YouTube no permite reproducirlo fuera de su web: se puede añadir igualmente y se verá en YouTube. */
+  bloqueado?: boolean;
 }
 
 export type CodigoErrorYoutube = 'sin_clave' | 'clave_invalida' | 'cuota' | 'red' | 'desconocido';
