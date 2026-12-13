@@ -5,6 +5,8 @@ import { catchError } from 'rxjs/operators';
 import { Sala, Jugador, ResultadoRonda, HistorialRonda, Equipo, EstadoPalabraMasLarga, PalabraAportada, SeleccionEquipoPalabra, ModoPuntuacionPalabras, DificultadPalabras, EstadoSubastaRespuestas, EstadoCodigoSecreto, EstadoPreguntasAnonimas, RespuestaAgrupada, EstadoMinijuegos, TipoMinijuego } from './core/models/sala.model';
 import { ModoJuego } from './core/models/game.model';
 import { EstadoUbicaciones, UbicacionAportada, RondaUbicaciones, EstimacionUbicacion } from './core/models/sala.model';
+import { EstadoKaraoke } from './core/models/sala.model';
+import { estadoKaraokeInicial, normalizarEstadoKaraoke } from './games/karaoke/karaoke.logic';
 import { TIPOS_MINIJUEGO, generarPuzle, validarRespuesta, barajar, PENALIZACION_ERROR_MS, SEG_TURNO_DEFAULT, aplicarAccionJuego, comprobarJuego, aplicarControlReactor, aplicarAccionPuntero, aplicarSemaforo, aplicarBarco, aplicarCocina, aplicarGrua, aplicarQuienVaPrimero, nuevaEtapaQVP, aplicarSimon, generarLetrasPalabras, validarLetrasPalabras, ganadoresRondaPalabras } from './games/minijuegos-equipos/minijuegos.logic';
 
 export { Sala, Jugador, ResultadoRonda, HistorialRonda, Equipo, EstadoPalabraMasLarga, PalabraAportada, SeleccionEquipoPalabra, ModoPuntuacionPalabras, DificultadPalabras };
@@ -4062,6 +4064,29 @@ export class SalaService {
       sala.updatedAt = Date.now();
       return true;
     });
+  }
+
+  // ====================================================================
+  // JUEGO: KARAOKE (cola compartida de vídeos de YouTube; todos pueden gestionarla)
+  // ====================================================================
+
+  /**
+   * Aplica un cambio al estado del karaoke y lo sincroniza con todos los dispositivos.
+   * 'cambio' devuelve true si ha modificado algo (la lógica está en games/karaoke/karaoke.logic.ts).
+   * Con reintentar = false (órdenes idempotentes del reproductor, que otro dispositivo puede haber enviado ya)
+   * no se repite el intento cuando no hay nada que cambiar.
+   */
+  async mutarKaraoke(codigo: string, cambio: (est: EstadoKaraoke) => boolean, reintentar = true): Promise<boolean> {
+    const mutador = (sala: Sala): boolean => {
+      if (sala.tipoJuego !== 'karaoke') return false;
+      if (!sala.estadoKaraoke) sala.estadoKaraoke = estadoKaraokeInicial();
+      // Firebase elimina las listas vacías y los null: se restauran antes de operar
+      const est = normalizarEstadoKaraoke(sala.estadoKaraoke);
+      if (!cambio(est)) return false;
+      sala.updatedAt = Date.now();
+      return true;
+    };
+    return reintentar ? this.mutarSala(codigo, mutador) : this.mutarSalaUnaVez(codigo, mutador);
   }
 
   // ====================================================================

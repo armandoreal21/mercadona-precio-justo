@@ -29,7 +29,7 @@ import { GameDefinition } from '../../core/models/game.model';
                 <span class="text-4xl p-3 bg-slate-900 rounded-2xl border border-slate-700">{{ juego.icono }}</span>
                 <div>
                   <h2 class="text-xl font-bold text-yellow-400">{{ juego.nombre }}</h2>
-                  <div class="flex flex-wrap gap-1 mt-1">
+                  <div *ngIf="!juego.ocultarModo" class="flex flex-wrap gap-1 mt-1">
                     <span *ngFor="let modo of juego.modosSoportados"
                           class="text-[11px] uppercase tracking-wide bg-purple-900/60 text-purple-200 border border-purple-500/40 px-2 py-0.5 rounded-full font-semibold">
                       {{ getNombreModo(modo) }}

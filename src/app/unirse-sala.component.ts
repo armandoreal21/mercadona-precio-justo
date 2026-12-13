@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SalaService } from './sala.service';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Equipo } from './core/models/sala.model';
 
 @Component({
@@ -43,9 +43,13 @@ import { Equipo } from './core/models/sala.model';
  </select>
  </div>
 
- <div class="flex items-center gap-2">
+ <div *ngIf="!esKaraoke" class="flex items-center gap-2">
  <input type="checkbox" id="asAdmin" [(ngModel)]="asAdmin" class="w-4 h-4" />
  <label for="asAdmin" class="text-sm text-slate-400">Entrar como admin</label>
+ </div>
+
+ <div *ngIf="esKaraoke" class="text-xs text-pink-200 bg-pink-900/30 border border-pink-500/40 rounded-xl px-3 py-2">
+ 🎤 Sala de karaoke: todos pueden añadir canciones y gestionar la cola.
  </div>
 
  <button (click)="entrar()" class="w-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-900 font-black text-xl py-4 rounded-2xl shadow-xl hover:from-cyan-300 hover:to-blue-400 active:translate-y-0.5 transition uppercase tracking-wide mt-2">
@@ -71,8 +75,27 @@ export class UnirseSalaComponent {
  error: string | null = null;
  equiposDisponibles: Equipo[] = [];
  equipoSeleccionado = '';
+ esKaraoke = false;
 
- constructor(private sala: SalaService, private router: Router) {}
+ constructor(private sala: SalaService, private router: Router, private route: ActivatedRoute) {
+ // Enlace del QR del karaoke: /unirse?codigo=XXXXX
+ const codigoQr = (this.route.snapshot.queryParamMap.get('codigo') || '').trim().toUpperCase().slice(0, 5);
+ if (codigoQr) {
+ this.codigo = codigoQr;
+ this.onCodigoChange(codigoQr);
+ this.sala.requestServerState()
+ .then(estado => { this.esKaraoke = this.esKaraokeEn(estado, codigoQr) || this.esKaraoke; })
+ .catch(() => { /* sin servidor: se detecta al entrar */ });
+ }
+ }
+
+ /** Mira en el estado recibido del servidor (lista de salas o nodo /salas) si la sala es de karaoke. */
+ private esKaraokeEn(estado: any, codigo: string): boolean {
+ const lista: any[] = Array.isArray(estado?.salasActivas)
+ ? estado.salasActivas
+ : (estado && typeof estado === 'object' ? Object.values(estado) : []);
+ return lista.some(s => s && s.codigo === codigo && s.tipoJuego === 'karaoke');
+ }
 
  onCodigoChange(val: string) {
  if (!val) {
@@ -85,6 +108,7 @@ export class UnirseSalaComponent {
 
  private actualizarEquiposParaCodigo(codigo: string) {
  const s = this.sala.obtenerSalaPorCodigo(codigo);
+ if (s) this.esKaraoke = s.tipoJuego === 'karaoke';
  if (s && Array.isArray(s.equipos) && s.equipos.length > 0) {
  this.equiposDisponibles = s.equipos;
  if (!this.equipoSeleccionado || !s.equipos.some(e => e.id === this.equipoSeleccionado)) {
@@ -110,8 +134,9 @@ export class UnirseSalaComponent {
  }
 
  // Always fetch latest state from server (Firebase / DB) before joining
+ let estadoServidor: any = null;
  try {
- await this.sala.requestServerState();
+ estadoServidor = await this.sala.requestServerState();
  } catch (e) {
  // ignore
  }
@@ -121,8 +146,12 @@ export class UnirseSalaComponent {
 
  const equipoId = this.equiposDisponibles.length > 0 ? this.equipoSeleccionado : undefined;
 
+ // Karaoke: todos son admin (no hay diferencia de permisos)
+ const esKaraoke = this.esKaraoke || this.esKaraokeEn(estadoServidor, cleanCode);
+ const comoAdmin = this.asAdmin || esKaraoke;
+
  let res: any;
- if (this.asAdmin) {
+ if (comoAdmin) {
  res = await this.sala.unirComoAdmin(cleanCode, cleanNombre, equipoId);
  } else {
  res = await this.sala.unirASala(cleanCode, cleanNombre, equipoId);
@@ -138,8 +167,9 @@ export class UnirseSalaComponent {
  localStorage.setItem('mpj_current', JSON.stringify({
  codigo: res.sala.codigo,
  nombre: cleanNombre,
- esAdmin: this.asAdmin,
- equipoId
+ esAdmin: comoAdmin,
+ equipoId,
+ vista: esKaraoke ? 'mando' : undefined
  }));
  } catch (e) {
  // ignore

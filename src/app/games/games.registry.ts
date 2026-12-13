@@ -82,6 +82,18 @@ export const JUEGOS_DISPONIBLES: GameDefinition[] = [
     configDefecto: {
       rondasTotales: 3
     }
+  },
+  {
+    id: 'karaoke',
+    nombre: 'Karaoke',
+    descripcion: 'Sala de karaoke compartida. Se proyecta en la tele o la tablet con un QR: cada persona entra desde su móvil, busca canciones en YouTube (versiones karaoke con letra), previsualiza el vídeo y las añade a la cola. Todos pueden reordenar, quitar, saltar o volver a una canción ya cantada. Sin puntuación: solo cantar.',
+    icono: '🎤',
+    modosSoportados: ['individual'],
+    ocultarModo: true,
+    minJugadores: 1,
+    configDefecto: {
+      rondasTotales: 1
+    }
   }
 ];
 

@@ -261,6 +261,54 @@ export interface EstadoUbicaciones {
   parejasUsadas?: string[];                        // claves 'nombreA||nombreB' (ordenadas) ya enfrentadas en la partida
 }
 
+// ==========================================
+// JUEGO: KARAOKE (cola compartida de vídeos de YouTube)
+// ==========================================
+
+/**
+ * parado: no suena nada (cola vacía o terminada).
+ * intermedio: cuenta atrás hasta la siguiente canción (el reproductor la inicia).
+ * reproduciendo / pausado: hay una canción activa.
+ */
+export type FaseKaraoke = 'parado' | 'intermedio' | 'reproduciendo' | 'pausado';
+
+export interface CancionKaraoke {
+  uid: string;              // identifica la entrada en la cola (la misma canción puede estar varias veces)
+  videoId: string;          // id del vídeo de YouTube
+  titulo: string;
+  canal: string;
+  duracionSeg: number;
+  anadidaPor: string;
+  ts: number;
+  error?: string;           // motivo por el que YouTube no la deja reproducir
+  sinTitulo?: boolean;      // true si no se pudo leer el título al añadirla: la pantalla lo completa al reproducirla
+}
+
+/** Salto relativo dentro de la canción (segundos). El id sube en cada orden para aplicarla una sola vez. */
+export interface ComandoKaraoke {
+  id: number;
+  delta: number;
+}
+
+export interface EntradaHistorialKaraoke {
+  inicioId: number;
+  videoId: string;
+  titulo: string;
+  anadidaPor: string;
+  ts: number;
+  completa: boolean;        // true si la canción llegó hasta el final
+}
+
+export interface EstadoKaraoke {
+  cola: CancionKaraoke[];   // toda la lista: las cantadas quedan antes de 'indice' para poder volver atrás
+  indice: number;           // canción actual (o la próxima si fase = 'intermedio'); -1 si no hay ninguna
+  fase: FaseKaraoke;
+  inicioId: number;         // sube cada vez que una canción empieza desde el principio
+  comando: ComandoKaraoke | null;
+  volumen: number;          // 0-100
+  historial: EntradaHistorialKaraoke[];
+}
+
 export interface Sala {
   codigo: string;
   nombre: string;
@@ -288,6 +336,8 @@ export interface Sala {
   estadoMinijuegos?: EstadoMinijuegos | null;
   // Estado específico para "Ubicaciones"
   estadoUbicaciones?: EstadoUbicaciones | null;
+  // Estado específico para "Karaoke"
+  estadoKaraoke?: EstadoKaraoke | null;
   createdAt?: number;
   updatedAt?: number;
 }

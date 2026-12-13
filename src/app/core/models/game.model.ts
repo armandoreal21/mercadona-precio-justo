@@ -8,5 +8,7 @@ export interface GameDefinition {
   modosSoportados: ModoJuego[];
   minJugadores?: number;
   maxJugadores?: number;
+  /** true si el juego no tiene modos (individual / equipos) que mostrar en el catálogo. */
+  ocultarModo?: boolean;
   configDefecto?: Record<string, any>;
 }

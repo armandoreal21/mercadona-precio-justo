@@ -11,13 +11,21 @@ import { CodigoSecretoComponent } from '../../games/codigo-secreto/codigo-secret
 import { PreguntasAnonimasComponent } from '../../games/preguntas-anonimas/preguntas-anonimas.component';
 import { MinijuegosEquiposComponent } from '../../games/minijuegos-equipos/minijuegos-equipos.component';
 import { UbicacionesComponent } from '../../games/ubicaciones/ubicaciones.component';
+import { KaraokeComponent } from '../../games/karaoke/karaoke.component';
 
 @Component({
   selector: 'app-sala-shell',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, PrecioJustoComponent, PalabraMasLargaComponent, SubastaRespuestasComponent, CodigoSecretoComponent, PreguntasAnonimasComponent, MinijuegosEquiposComponent, UbicacionesComponent],
+  imports: [CommonModule, RouterModule, FormsModule, PrecioJustoComponent, PalabraMasLargaComponent, SubastaRespuestasComponent, CodigoSecretoComponent, PreguntasAnonimasComponent, MinijuegosEquiposComponent, UbicacionesComponent, KaraokeComponent],
   template: `
-    <div class="min-h-screen bg-slate-900 p-4 text-white mpj-theme">
+    <!-- Karaoke: pantalla propia, sin el marco de partida (rondas, clasificación, equipos) -->
+    <app-karaoke *ngIf="sala && sala.tipoJuego === 'karaoke'"
+                 [sala]="sala"
+                 [currentName]="currentName"
+                 [isAdmin]="true">
+    </app-karaoke>
+
+    <div *ngIf="!sala || sala.tipoJuego !== 'karaoke'" class="min-h-screen bg-slate-900 p-4 text-white mpj-theme">
       <div *ngIf="!sala" class="max-w-2xl mx-auto p-6 bg-slate-800 rounded-xl text-center">
         <p class="text-lg">Sala no encontrada o cargando...</p>
       </div>
@@ -488,6 +496,8 @@ export class SalaShellComponent implements OnInit, OnDestroy {
         return '🧩 Minijuegos por Equipos';
       case 'ubicaciones':
         return '📍 Ubicaciones';
+      case 'karaoke':
+        return '🎤 Karaoke';
       default:
         return tipoJuego;
     }

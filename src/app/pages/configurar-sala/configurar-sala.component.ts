@@ -46,7 +46,7 @@ import { Equipo, DificultadPalabras } from '../../core/models/sala.model';
           <!-- NOTA: Los ajustes de palabras (dificultad, nº de letras) se configurarán después de crear la sala en la pantalla de administración -->
 
           <!-- Total rounds (specific to precio-justo or round-based games) -->
-          <div>
+          <div *ngIf="juegoId !== 'karaoke'">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Rondas Totales</label>
             <input [(ngModel)]="rondas" type="number" min="1" max="50"
                    class="w-28 bg-slate-700 border-2 border-slate-600 rounded-xl px-3 py-2 text-white font-semibold focus:outline-none focus:border-yellow-400 transition" />
@@ -379,7 +379,9 @@ export class ConfigurarSalaComponent implements OnInit {
       }
       
       try {
-        localStorage.setItem('mpj_current', JSON.stringify({ codigo, nombre: cleanNombre, esAdmin: true, equipoId }));
+        // Karaoke: el dispositivo que crea la sala es la pantalla (reproduce); los demás entran como mando
+        const vista = this.juegoId === 'karaoke' ? 'pantalla' : undefined;
+        localStorage.setItem('mpj_current', JSON.stringify({ codigo, nombre: cleanNombre, esAdmin: true, equipoId, vista }));
       } catch (e) {}
       
       this.procesandoAdmin = false;

@@ -13,6 +13,9 @@
   window.__env = window.__env || {};
   // Disable WebSocket by default on hosted (HTTPS) deployments to avoid mixed-content errors
   window.__env.USE_WS = false;
+  // Karaoke (OPCIONAL): clave de YouTube Data API v3 para buscar canciones sin salir de la app. Sin clave se buscan en youtube.com y se pega el enlace.
+  // Si la usas, restríngela por dominio (HTTP referrer) y a esa API en Google Cloud. Cuota por defecto: unas 100 búsquedas al día.
+  window.__env.YOUTUBE_API_KEY = '';
   // Firebase Web app configuration (provided)
   window.__env.FIREBASE_CONFIG = {
     projectId: "game-prod-merca",
