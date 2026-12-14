@@ -1,10 +1,10 @@
-import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { EstadoKaraoke } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
-import { anadirCancion, anadirYCantar, duracionOGuion, miniaturaYoutube } from './karaoke.logic';
+import { anadirCancion, duracionOGuion, miniaturaYoutube } from './karaoke.logic';
 import {
   CATEGORIAS_CATALOGO, CategoriaCatalogo, ETIQUETA_SIN_CLASIFICAR, EntradaCatalogo, KaraokeCatalogoService
 } from './karaoke-catalogo.service';
@@ -22,13 +22,42 @@ function normalizar(texto: string): string {
   return (texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+/**
+ * Limpia un título de ruido común en karaoke (KARAOKE, versión karaoke, etc.).
+ * El título original se sigue guardando; esta función es solo para mostrar.
+ */
+function limpiarTitulo(titulo: string): string {
+  if (!titulo) return '';
+  let limpio = titulo;
+  // Eliminar paréntesis que contengan karaoke/instrumental (case-insensitive)
+  limpio = limpio.replace(/\s*\([^)]*(?:karaoke|versión|instrumental|version)[^)]*\)\s*/gi, ' ');
+  // Eliminar "KARAOKE..." / "Karaoke..." al inicio (seguido de espacio, paréntesis o separador)
+  limpio = limpio.replace(/^\s*(?:KARAOKE|Karaoke|karaoke)[\s\-–—/|()]+/i, '');
+  // Eliminar "- Karaoke con coros", "- Karaoke instrumental", etc. al final
+  limpio = limpio.replace(/\s+[-–—]\s+(?:karaoke|versión)(?:\s+[a-záéíóúàèìòù\w\s]*)?$/i, '');
+  // Eliminar " - KARAOKE", " || KARAOKE", " // KARAOKE", "/ KARAOKE" al final
+  limpio = limpio.replace(/\s*[-–—/|]{1,2}\s*(?:KARAOKE|Karaoke|karaoke)\s*$/i, '');
+  // Eliminar "KARAOKE VERSION" / "Versión Karaoke" / variantes al final
+  limpio = limpio.replace(/\s+(?:KARAOKE\s+VERSION|Karaoke\s+Version|karaoke\s+version|VERSIÓN\s+KARAOKE|Versión\s+Karaoke|versión\s+karaoke)(?:\s+[a-záéíóúàèìòù\w\s]*)?$/i, '');
+  // Eliminar espacios múltiples
+  limpio = limpio.replace(/\s+/g, ' ');
+  return limpio.trim();
+}
+
+
+
+
+
+
+
 function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
   return a.titulo.localeCompare(b.titulo, 'es', { sensitivity: 'base' });
 }
 
 /**
  * Catálogo: canciones válidas que han pasado por la cola, con su contador de reproducciones y su categoría.
- * Permite buscar por título o canal, ordenar, filtrar por categoría y usarlas igual que en «Añadir».
+ * Es común a todas las salas (vive en Firebase, fuera de /salas). Permite buscar por título o canal, ordenar,
+ * filtrar por categoría y usar las canciones igual que en «Añadir».
  */
 @Component({
   selector: 'app-karaoke-catalogo',
@@ -54,20 +83,20 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
         <div class="text-xs text-slate-400">
           <span class="font-bold text-white">{{ visibles().length }}</span>
           canción{{ visibles().length === 1 ? '' : 'es' }}
-          <span class="text-slate-500"> · guardado en este dispositivo</span>
+          <span class="text-slate-500"> · común a todas las salas</span>
         </div>
-        <button type="button" (click)="catalogo.exportar()" [disabled]="catalogo.lista().length === 0"
+        <button type="button" (click)="exportar()" [disabled]="exportando"
                 class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-semibold disabled:opacity-40">
-          ⬇ Exportar JSON
+          {{ exportando ? 'Descargando…' : '⬇ Exportar JSON' }}
         </button>
       </div>
 
-      <div *ngIf="aviso" class="text-sm bg-emerald-900/40 border border-emerald-500/60 text-emerald-200 rounded-xl p-3 flex items-start gap-2">
-        <span class="text-lg leading-none">✔</span>
-        <span class="min-w-0"><strong>{{ avisoTitulo }}:</strong> <span class="break-words">{{ aviso }}</span></span>
+      <div *ngIf="catalogo.estadoCarga() === 'error'" class="text-sm bg-rose-900/40 border border-rose-600/60 text-rose-200 rounded-xl p-3">
+        No se pudo conectar con el catálogo (Firebase). Comprueba la conexión y vuelve a entrar en la pestaña.
       </div>
+      <div *ngIf="catalogo.estadoCarga() === 'cargando'" class="text-center text-slate-400 text-sm py-6">Cargando catálogo…</div>
 
-      <div *ngIf="catalogo.lista().length === 0"
+      <div *ngIf="catalogo.estadoCarga() === 'listo' && catalogo.lista().length === 0"
            class="text-center py-10 px-4 rounded-2xl border-2 border-dashed border-slate-700 text-slate-400 text-sm">
         <div class="text-4xl mb-2">📚</div>
         El catálogo está vacío.<br />Las canciones se guardan solas al añadirlas a la cola desde «Añadir».
@@ -77,64 +106,60 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
       </div>
 
       <ul class="space-y-2.5">
-        <li *ngFor="let e of visibles(); trackBy: porId" class="bg-slate-800 border border-slate-700 rounded-xl p-2.5">
-          <div class="flex gap-2.5">
-            <div class="relative shrink-0 self-start">
-              <img [src]="miniatura(e.videoId)" alt="" loading="lazy" class="w-28 h-[63px] object-cover rounded-lg bg-slate-900" />
-              <span class="absolute bottom-1 right-1 bg-black/85 text-[10px] px-1 rounded tabular-nums">{{ duracion(e.duracionSeg) }}</span>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="text-sm font-semibold leading-tight line-clamp-2" [title]="e.titulo">{{ e.titulo }}</div>
-              <div *ngIf="e.canal" class="text-[11px] text-slate-400 mt-0.5 truncate">{{ e.canal }}</div>
-              <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 tabular-nums">
-                  🎤 {{ e.reproducciones }} {{ e.reproducciones === 1 ? 'vez' : 'veces' }}
-                </span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900"
-                      [ngClass]="e.categoria ? 'text-yellow-300' : 'text-slate-500'">{{ catalogo.etiquetaCategoria(e.categoria) }}</span>
-                <span *ngIf="veces(e) > 0" class="text-[10px] text-cyan-300">En la cola ({{ veces(e) }})</span>
+        <li *ngFor="let e of visibles(); trackBy: porId" class="bg-slate-800 border border-slate-700 rounded-xl p-2">
+          <div class="flex gap-2.5 items-center">
+            <!-- Tocar la miniatura = previsualizar -->
+            <button type="button" (click)="previsualizar(e)" aria-label="Previsualizar"
+                    class="relative shrink-0 w-24 h-[54px] rounded-lg overflow-hidden bg-slate-900 active:scale-95">
+              <img [src]="miniatura(e.videoId)" alt="" loading="lazy" class="w-full h-full object-cover" />
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 text-white text-lg">▶</span>
+              <span class="absolute bottom-0.5 right-0.5 bg-black/85 text-[10px] px-1 rounded tabular-nums">{{ duracion(e.duracionSeg) }}</span>
+            </button>
+            <!-- Tocar el texto = detalle -->
+            <button type="button" (click)="abrirDetalle(e)" aria-label="Ver detalle" class="min-w-0 flex-1 text-left">
+              <div class="text-[13px] font-semibold leading-tight line-clamp-2">{{ limpiar(e.titulo) }}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5 truncate">
+                <span *ngIf="e.categoria" class="text-yellow-300">{{ catalogo.etiquetaCategoria(e.categoria) }}</span><span *ngIf="e.categoria && e.canal"> · </span>{{ e.canal }}<span *ngIf="veces(e) > 0" class="text-cyan-300"> · En cola ({{ veces(e) }})</span>
               </div>
-            </div>
+            </button>
           </div>
 
-          <div class="mt-2 flex gap-1.5 flex-wrap items-center">
-            <button type="button" (click)="previsualizar(e)"
-                    class="px-3 h-9 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold active:scale-95">👁 Previsualizar</button>
+          <div class="mt-2 grid grid-cols-[1fr_1fr_auto] gap-1.5">
             <button type="button" (click)="anadir(e, 'final')"
-                    class="px-3 h-9 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-purple-950 text-xs font-black active:scale-95">➕ A la cola</button>
+                    [class.scale-110]="anadirAnimando.has(e.videoId + ':final')"
+                    class="h-9 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-purple-950 text-xs font-black active:scale-95 transition-transform duration-300">➕ A la cola</button>
             <button type="button" (click)="anadir(e, 'siguiente')"
-                    class="px-3 h-9 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black active:scale-95">⏭ La siguiente</button>
-            <button type="button" (click)="cantarAhora(e)"
-                    class="px-3 h-9 rounded-lg bg-pink-500 hover:bg-pink-400 text-white text-xs font-black active:scale-95">▶ Cantar ahora</button>
-            <button type="button" (click)="abrirDetalle(e)"
-                    class="px-3 h-9 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold active:scale-95 ml-auto">ℹ Detalle</button>
+                    [class.scale-110]="anadirAnimando.has(e.videoId + ':siguiente')"
+                    class="h-9 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black active:scale-95 transition-transform duration-300">⏭ Siguiente</button>
+            <button type="button" (click)="abrirDetalle(e)" aria-label="Detalle"
+                    class="w-10 h-9 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-bold active:scale-95">⋯</button>
           </div>
         </li>
       </ul>
     </div>
 
-    <!-- Detalle: categoría, título y eliminar -->
-    <div *ngIf="sel" class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-3">
+    <!-- Detalle: categoría, título y eliminar esa canción -->
+    <div *ngIf="sel as s" class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-3">
       <div class="absolute inset-0 bg-black/80" (click)="cerrarDetalle()"></div>
       <div class="relative w-full max-w-md bg-slate-900 border border-slate-600 rounded-t-2xl sm:rounded-2xl shadow-2xl p-4 max-h-[92vh] overflow-auto space-y-3">
         <div class="flex gap-3 items-start">
-          <img [src]="miniatura(sel.videoId)" alt="" class="w-28 h-[63px] object-cover rounded-lg bg-slate-800 shrink-0" />
+          <img [src]="miniatura(s.videoId)" alt="" class="w-28 h-[63px] object-cover rounded-lg bg-slate-800 shrink-0" />
           <div class="min-w-0 text-xs text-slate-400">
-            <div *ngIf="sel.canal" class="truncate">{{ sel.canal }}</div>
-            <div>Duración {{ duracion(sel.duracionSeg) }}</div>
-            <div class="text-cyan-300 font-semibold">🎤 {{ sel.reproducciones }} {{ sel.reproducciones === 1 ? 'vez' : 'veces' }}</div>
+            <div *ngIf="s.canal" class="truncate">{{ s.canal }}</div>
+            <div>Duración {{ duracion(s.duracionSeg) }}</div>
+            <div class="text-cyan-300 font-semibold">🎤 {{ s.reproducciones }} {{ s.reproducciones === 1 ? 'vez' : 'veces' }}</div>
           </div>
         </div>
 
         <label class="block">
           <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Título</span>
-          <input [(ngModel)]="tituloEdit" (blur)="guardarTitulo()" (keyup.enter)="guardarTitulo()" maxlength="200"
-                 class="mt-1 w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400" />
+          <input [ngModel]="s.titulo" readonly maxlength="200"
+                 class="mt-1 w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-3 py-2 text-sm text-slate-300 opacity-60 cursor-not-allowed" />
         </label>
 
         <label class="block">
           <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Categoría</span>
-          <select [ngModel]="sel.categoria ?? ''" (ngModelChange)="cambiarCategoria($event)"
+          <select [ngModel]="s.categoria ?? ''" (ngModelChange)="cambiarCategoria($event)"
                   class="mt-1 w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-3 h-11 text-sm text-white focus:outline-none focus:border-yellow-400">
             <option value="">{{ etiquetaSinClasificar }}</option>
             <option *ngFor="let c of categorias" [value]="c.clave">{{ c.etiqueta }}</option>
@@ -142,8 +167,8 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
         </label>
 
         <div class="text-[11px] text-slate-500 space-y-0.5">
-          <div>Última vez cantada: {{ sel.ultimaReproduccion ? fecha(sel.ultimaReproduccion) : 'nunca' }}</div>
-          <div>Añadida al catálogo: {{ fecha(sel.creadoEn) }}</div>
+          <div>Última vez cantada: {{ s.ultimaReproduccion ? fecha(s.ultimaReproduccion) : 'nunca' }}</div>
+          <div>Añadida al catálogo: {{ fecha(s.creadoEn) }}</div>
         </div>
 
         <div class="flex gap-2 pt-1">
@@ -156,7 +181,7 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
     </div>
 
     <!-- Previsualización -->
-    <div *ngIf="previa" class="fixed inset-0 z-[120] flex items-center justify-center p-3">
+    <div *ngIf="previa as p" class="fixed inset-0 z-[120] flex items-center justify-center p-3">
       <div class="absolute inset-0 bg-black/80" (click)="cerrarPrevia()"></div>
       <div class="relative w-full max-w-2xl bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl p-3 sm:p-4 max-h-[95vh] overflow-auto">
         <div class="aspect-video w-full rounded-xl overflow-hidden bg-black">
@@ -164,14 +189,16 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
                   allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         </div>
         <div class="mt-3">
-          <div class="font-bold leading-tight">{{ previa.titulo }}</div>
-          <div class="text-xs text-slate-400 mt-0.5">{{ previa.canal }}<span *ngIf="previa.canal"> · </span>{{ duracion(previa.duracionSeg) }}</div>
+          <div class="font-bold leading-tight">{{ limpiar(p.titulo) }}</div>
+          <div class="text-xs text-slate-400 mt-0.5">{{ p.canal }}<span *ngIf="p.canal"> · </span>{{ duracion(p.duracionSeg) }}</div>
         </div>
         <div class="mt-3 flex gap-2 flex-wrap">
-          <button type="button" (click)="anadir(previa, 'final'); cerrarPrevia()"
-                  class="px-4 h-10 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-purple-950 text-sm font-black">➕ A la cola</button>
-          <button type="button" (click)="anadir(previa, 'siguiente'); cerrarPrevia()"
-                  class="px-4 h-10 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-sm font-black">⏭ La siguiente</button>
+          <button type="button" (click)="anadir(p, 'final'); cerrarPrevia()"
+                  [class.scale-110]="anadirAnimando.has(p.videoId + ':final')"
+                  class="px-4 h-10 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-purple-950 text-sm font-black transition-transform duration-300">➕ A la cola</button>
+          <button type="button" (click)="anadir(p, 'siguiente'); cerrarPrevia()"
+                  [class.scale-110]="anadirAnimando.has(p.videoId + ':siguiente')"
+                  class="px-4 h-10 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-sm font-black transition-transform duration-300">⏭ La siguiente</button>
           <button type="button" (click)="cerrarPrevia()"
                   class="px-4 h-10 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-semibold ml-auto">Cerrar</button>
         </div>
@@ -179,7 +206,7 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
     </div>
   `
 })
-export class KaraokeCatalogoComponent implements OnDestroy {
+export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
   @Input({ required: true }) estado!: EstadoKaraoke;
   @Input({ required: true }) codigo = '';
   @Input() usuario = '';
@@ -195,13 +222,13 @@ export class KaraokeCatalogoComponent implements OnDestroy {
   /** 'todas', 'sinClasificar' o la clave de una categoría. */
   filtro = 'todas';
 
-  sel: EntradaCatalogo | null = null;
-  tituloEdit = '';
+  exportando = false;
+  anadirAnimando: Set<string> = new Set();
   previa: EntradaCatalogo | null = null;
   urlPrevia: SafeResourceUrl | null = null;
-  aviso: string | null = null;
-  avisoTitulo = '';
-  private temporizadorAviso: any = null;
+
+  private selId: string | null = null;
+  private dejarDeEscuchar: (() => void) | null = null;
 
   // Cachés: la lista solo se recalcula si cambian el catálogo, el texto, el orden o el filtro
   private cacheOrigen: EntradaCatalogo[] | null = null;
@@ -216,17 +243,27 @@ export class KaraokeCatalogoComponent implements OnDestroy {
     private sanitizer: DomSanitizer
   ) {}
 
+  ngOnInit(): void {
+    this.dejarDeEscuchar = this.catalogo.escuchar();
+  }
+
   ngOnDestroy(): void {
-    clearTimeout(this.temporizadorAviso);
+    this.dejarDeEscuchar?.();
     if (this.previa) this.previsualizando.emit(false);
   }
 
   porId(_: number, e: EntradaCatalogo): string { return e.videoId; }
   miniatura(id: string): string { return miniaturaYoutube(id, 'mqdefault'); }
   duracion(seg: number): string { return duracionOGuion(seg); }
+  limpiar(titulo: string): string { return limpiarTitulo(titulo); }
 
   fecha(ts: number): string {
     return new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  /** Canción abierta en el detalle (siempre con los datos más recientes del catálogo). */
+  get sel(): EntradaCatalogo | null {
+    return this.selId ? this.catalogo.obtener(this.selId) : null;
   }
 
   /** Veces que la canción ya está pendiente de cantar o sonando. */
@@ -272,27 +309,25 @@ export class KaraokeCatalogoComponent implements OnDestroy {
     return opciones;
   }
 
+  async exportar(): Promise<void> {
+    if (this.exportando) return;
+    this.exportando = true;
+    try { await this.catalogo.exportar(); } finally { this.exportando = false; }
+  }
+
   // --- Cola ---
 
   private datos(e: EntradaCatalogo) {
     return { videoId: e.videoId, titulo: e.titulo, canal: e.canal, duracionSeg: e.duracionSeg, anadidaPor: this.usuario || 'Invitado' };
   }
 
-  private mostrarAviso(titulo: string, texto: string): void {
-    this.avisoTitulo = titulo;
-    this.aviso = texto;
-    clearTimeout(this.temporizadorAviso);
-    this.temporizadorAviso = setTimeout(() => { this.aviso = null; }, 5000);
-  }
+
 
   async anadir(e: EntradaCatalogo, posicion: 'final' | 'siguiente'): Promise<void> {
-    const ok = await this.salas.mutarKaraoke(this.codigo, est => anadirCancion(est, this.datos(e), posicion));
-    if (ok) this.mostrarAviso(posicion === 'siguiente' ? 'Será la siguiente' : 'Añadida a la cola', e.titulo);
-  }
-
-  async cantarAhora(e: EntradaCatalogo): Promise<void> {
-    const ok = await this.salas.mutarKaraoke(this.codigo, est => anadirYCantar(est, this.datos(e)));
-    if (ok) this.mostrarAviso('Suena ahora', e.titulo);
+    const key = e.videoId + ':' + posicion;
+    this.anadirAnimando.add(key);
+    setTimeout(() => this.anadirAnimando.delete(key), 300);
+    await this.salas.mutarKaraoke(this.codigo, est => anadirCancion(est, this.datos(e), posicion));
   }
 
   // --- Previsualización ---
@@ -316,37 +351,27 @@ export class KaraokeCatalogoComponent implements OnDestroy {
   // --- Detalle ---
 
   abrirDetalle(e: EntradaCatalogo): void {
-    this.sel = e;
-    this.tituloEdit = e.titulo;
+    this.selId = e.videoId;
   }
 
   cerrarDetalle(): void {
-    this.guardarTitulo();
-    this.sel = null;
-  }
-
-  private refrescarSel(): void {
-    if (this.sel) this.sel = this.catalogo.obtener(this.sel.videoId);
+    this.selId = null;
   }
 
   cambiarCategoria(valor: string): void {
-    if (!this.sel) return;
+    if (!this.selId) return;
     const categoria: CategoriaCatalogo | null = this.categorias.find(c => c.clave === valor)?.clave ?? null;
-    this.catalogo.cambiarCategoria(this.sel.videoId, categoria);
-    this.refrescarSel();
+    void this.catalogo.cambiarCategoria(this.selId, categoria);
   }
 
-  guardarTitulo(): void {
-    if (!this.sel) return;
-    this.catalogo.renombrar(this.sel.videoId, this.tituloEdit);
-    this.refrescarSel();
-    if (this.sel) this.tituloEdit = this.sel.titulo;
-  }
 
-  eliminar(): void {
-    if (!this.sel) return;
-    if (!confirm(`¿Eliminar «${this.sel.titulo}» del catálogo?`)) return;
-    this.catalogo.eliminar(this.sel.videoId);
-    this.sel = null;
+
+  /** Elimina solo esta canción del catálogo (no hay forma de borrarlo entero desde la app). */
+  async eliminar(): Promise<void> {
+    const s = this.sel;
+    if (!s) return;
+    if (!confirm(`¿Eliminar «${s.titulo}» del catálogo? Se perderá su contador de reproducciones.`)) return;
+    this.selId = null;
+    await this.catalogo.eliminar(s.videoId);
   }
 }

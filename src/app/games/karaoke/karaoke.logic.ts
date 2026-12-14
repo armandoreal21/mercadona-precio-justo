@@ -126,16 +126,32 @@ export function eliminarCancion(est: EstadoKaraoke, uid: string): boolean {
   return true;
 }
 
-/** Mueve una canción a la posición indicada. La canción que suena sigue siendo la misma. */
+/**
+ * Posición de la primera canción que se puede reordenar: la que suena (o la próxima, si hay cuenta atrás) y todas las
+ * que vienen detrás. Las ya cantadas quedan fuera.
+ */
+export function primeraPendiente(est: EstadoKaraoke): number {
+  if (est.indice < 0) return 0;
+  return est.fase === 'parado' ? est.indice + 1 : est.indice;
+}
+
+/**
+ * Reordena una canción pendiente (o la que suena). Las ya cantadas no se mueven ni se les puede pasar por delante, así
+ * que el puntero (índice) no cambia. Si el cambio deja otra canción en el hueco de la que sonaba, la nueva pasa a ser
+ * la próxima (con cuenta atrás) y la anterior vuelve a la cola sin contarse como cantada.
+ */
 export function moverCancion(est: EstadoKaraoke, uid: string, destino: number): boolean {
   const desde = est.cola.findIndex(c => c.uid === uid);
   if (desde < 0 || est.cola.length < 2) return false;
-  const hasta = Math.max(0, Math.min(est.cola.length - 1, Math.round(destino)));
+  const minimo = primeraPendiente(est);
+  if (desde < minimo) return false;
+  const hasta = Math.max(minimo, Math.min(est.cola.length - 1, Math.round(destino)));
   if (hasta === desde) return false;
-  const uidActual = cancionActual(est)?.uid ?? null;
+  const uidEnHueco = est.indice >= 0 ? est.cola[est.indice]?.uid : null;
   const [item] = est.cola.splice(desde, 1);
   est.cola.splice(hasta, 0, item);
-  if (uidActual) est.indice = est.cola.findIndex(c => c.uid === uidActual);
+  const cambioElHueco = est.indice >= 0 && est.cola[est.indice]?.uid !== uidEnHueco;
+  if (cambioElHueco && (est.fase === 'reproduciendo' || est.fase === 'pausado')) prepararIntermedio(est, est.indice);
   return true;
 }
 
@@ -148,10 +164,10 @@ export function ponerSiguiente(est: EstadoKaraoke, uid: string): boolean {
 }
 
 /** Vuelve a añadir al final una canción (por ejemplo, una ya cantada). */
-export function repetirCancion(est: EstadoKaraoke, uid: string, anadidaPor: string): boolean {
+export function repetirCancion(est: EstadoKaraoke, uid: string, anadidaPor: string, posicion: 'final' | 'siguiente' = 'final'): boolean {
   const c = est.cola.find(x => x.uid === uid);
   if (!c) return false;
-  return anadirCancion(est, { videoId: c.videoId, titulo: c.titulo, canal: c.canal, duracionSeg: c.duracionSeg, anadidaPor, sinTitulo: c.sinTitulo }, 'final');
+  return anadirCancion(est, { videoId: c.videoId, titulo: c.titulo, canal: c.canal, duracionSeg: c.duracionSeg, anadidaPor, sinTitulo: c.sinTitulo }, posicion);
 }
 
 /** Añade una canción justo después de la actual y la pone a sonar ya ("cantar ahora" desde el catálogo). */
