@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { EstadoKaraoke, Sala } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
 import { KaraokeBuscadorComponent } from './karaoke-buscador.component';
+import { KaraokeCatalogoComponent } from './karaoke-catalogo.component';
 import { KaraokeColaComponent } from './karaoke-cola.component';
 import { KaraokeControlesComponent } from './karaoke-controles.component';
 import { KaraokeQrComponent } from './karaoke-qr.component';
@@ -11,7 +12,7 @@ import { KaraokeReproductorComponent } from './karaoke-reproductor.component';
 import { cancionActual, estadoKaraokeInicial, miniaturaYoutube, normalizarEstadoKaraoke, resumenPendiente } from './karaoke.logic';
 
 type VistaKaraoke = 'pantalla' | 'mando';
-type PestanaKaraoke = 'cola' | 'buscar';
+type PestanaKaraoke = 'cola' | 'buscar' | 'catalogo';
 
 /**
  * Karaoke: sala compartida donde todos pueden gestionar la cola.
@@ -23,7 +24,7 @@ type PestanaKaraoke = 'cola' | 'buscar';
   selector: 'app-karaoke',
   standalone: true,
   imports: [
-    CommonModule, KaraokeReproductorComponent, KaraokeColaComponent, KaraokeBuscadorComponent,
+    CommonModule, KaraokeReproductorComponent, KaraokeColaComponent, KaraokeBuscadorComponent, KaraokeCatalogoComponent,
     KaraokeControlesComponent, KaraokeQrComponent
   ],
   template: `
@@ -95,13 +96,16 @@ type PestanaKaraoke = 'cola' | 'buscar';
         </div>
       </div>
 
-      <!-- Pestañas Añadir / Cola (compartidas por las dos vistas) -->
+      <!-- Pestañas Añadir / Catálogo / Cola (compartidas por las dos vistas) -->
       <ng-template #pestanas>
         <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-3">
-          <div class="grid grid-cols-2 gap-1.5 mb-3 bg-slate-950/60 p-1 rounded-xl">
+          <div class="grid grid-cols-3 gap-1.5 mb-3 bg-slate-950/60 p-1 rounded-xl">
             <button type="button" (click)="pestana = 'buscar'"
                     class="h-10 rounded-lg text-sm font-bold transition"
                     [ngClass]="pestana === 'buscar' ? 'bg-yellow-400 text-purple-950' : 'text-slate-300 hover:bg-slate-800'">➕ Añadir</button>
+            <button type="button" (click)="pestana = 'catalogo'"
+                    class="h-10 rounded-lg text-sm font-bold transition"
+                    [ngClass]="pestana === 'catalogo' ? 'bg-yellow-400 text-purple-950' : 'text-slate-300 hover:bg-slate-800'">📚 Catálogo</button>
             <button type="button" (click)="pestana = 'cola'"
                     class="h-10 rounded-lg text-sm font-bold transition"
                     [ngClass]="pestana === 'cola' ? 'bg-yellow-400 text-purple-950' : 'text-slate-300 hover:bg-slate-800'">
@@ -114,6 +118,10 @@ type PestanaKaraoke = 'cola' | 'buscar';
           <div [class.hidden]="pestana !== 'buscar'">
             <app-karaoke-buscador [estado]="estado" [codigo]="sala.codigo" [usuario]="currentName || ''"
                                   (previsualizando)="previsualizando = $event"></app-karaoke-buscador>
+          </div>
+          <div [class.hidden]="pestana !== 'catalogo'">
+            <app-karaoke-catalogo [estado]="estado" [codigo]="sala.codigo" [usuario]="currentName || ''"
+                                  (previsualizando)="previsualizando = $event"></app-karaoke-catalogo>
           </div>
           <div [class.hidden]="pestana !== 'cola'">
             <app-karaoke-cola [estado]="estado" [codigo]="sala.codigo"></app-karaoke-cola>

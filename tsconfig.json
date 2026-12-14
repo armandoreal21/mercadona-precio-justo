@@ -11,6 +11,7 @@
     "experimentalDecorators": true,
     "module": "es2020",
     "moduleResolution": "bundler",
+    "resolveJsonModule": true,
     "importHelpers": true,
     "target": "es2020",
     "typeRoots": [

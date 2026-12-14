@@ -154,6 +154,16 @@ export function repetirCancion(est: EstadoKaraoke, uid: string, anadidaPor: stri
   return anadirCancion(est, { videoId: c.videoId, titulo: c.titulo, canal: c.canal, duracionSeg: c.duracionSeg, anadidaPor, sinTitulo: c.sinTitulo }, 'final');
 }
 
+/** Añade una canción justo después de la actual y la pone a sonar ya ("cantar ahora" desde el catálogo). */
+export function anadirYCantar(est: EstadoKaraoke, datos: DatosCancion): boolean {
+  const longitud = est.cola.length;
+  const actual = est.indice;
+  if (!anadirCancion(est, datos, 'siguiente')) return false;
+  const destino = actual >= 0 ? Math.min(actual + 1, longitud) : longitud;
+  empezar(est, destino);
+  return true;
+}
+
 /** Quita de la lista las canciones ya cantadas. */
 export function limpiarCantadas(est: EstadoKaraoke): boolean {
   if (est.indice <= 0) return false;

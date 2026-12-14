@@ -7,6 +7,7 @@ import { CancionKaraoke, EstadoKaraoke } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
 import { KaraokeControlesComponent } from './karaoke-controles.component';
 import { KaraokeQrComponent } from './karaoke-qr.component';
+import { KaraokeCatalogoService } from './karaoke-catalogo.service';
 import {
   PAUSA_ENTRE_CANCIONES_SEG, cancionActual, completarDatosCancion, empezarTrasIntermedio, formatearDuracion,
   marcarErrorCancion, miniaturaYoutube, reintentarCancion, resumenPendiente, saltarCancionConError, terminadaCancion
@@ -199,12 +200,13 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
   private temporizadorAutoplay: any = null;
   private temporizadorFallo: any = null;
   private claveFallo = '';
+  private uidContado = '';
   private sondeo: any = null;
   private wakeLock: any = null;
   private destruido = false;
   private readonly navegador: boolean;
 
-  constructor(private salas: SalaService, private zone: NgZone, @Inject(PLATFORM_ID) plataforma: object) {
+  constructor(private salas: SalaService, private catalogo: KaraokeCatalogoService, private zone: NgZone, @Inject(PLATFORM_ID) plataforma: object) {
     this.navegador = isPlatformBrowser(plataforma);
   }
 
@@ -317,6 +319,7 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
     this.estadoYT = codigoEstado;
     if (codigoEstado === 1) {
       this.bloqueado = false;
+      this.contarReproduccion();
       this.completarDatos();
       // Si el estado compartido dice "pausa" (por ejemplo, al recargar), se pausa en cuanto arranca
       if (this.estado.fase === 'pausado' || this.silenciar) this.player?.pauseVideo?.();
@@ -361,6 +364,15 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
     void this.salas.mutarKaraoke(this.codigo, est => terminadaCancion(est, uid, inicioId), false);
   }
 
+  /** Suma una reproducción en el catálogo cuando la canción suena de verdad (reiniciar la misma no vuelve a sumar). */
+  private contarReproduccion(): void {
+    const c = this.actual;
+    if (!c || this.estado.fase !== 'reproduciendo' || this.silenciar || c.error) return;
+    if (this.uidContado === c.uid) return;
+    this.uidContado = c.uid;
+    this.catalogo.registrarReproduccion({ videoId: c.videoId, titulo: c.titulo, canal: c.canal, duracionSeg: c.duracionSeg, sinTitulo: c.sinTitulo });
+  }
+
   private sonando(): boolean {
     return this.estadoYT === 1 || this.estadoYT === 3;
   }
@@ -377,6 +389,7 @@ export class KaraokeReproductorComponent implements AfterViewInit, OnChanges, On
     const c = this.actual;
     const activa = !!c && (est.fase === 'reproduciendo' || est.fase === 'pausado');
     if (!activa || !c) {
+      this.uidContado = '';
       if (this.videoCargado) {
         try { p.stopVideo(); } catch (e) { /* ignorar */ }
         this.videoCargado = null;

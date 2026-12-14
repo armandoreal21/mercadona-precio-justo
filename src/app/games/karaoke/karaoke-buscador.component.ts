@@ -6,6 +6,7 @@ import { EstadoKaraoke } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
 import { ErrorYoutube, KaraokeYoutubeService, ResultadoYoutube } from './karaoke-youtube.service';
 import { ErrorVideo, KaraokeMetadatosService } from './karaoke-metadatos.service';
+import { KaraokeCatalogoService } from './karaoke-catalogo.service';
 import { anadirCancion, duracionOGuion, extraerVideoId } from './karaoke.logic';
 
 /**
@@ -138,6 +139,7 @@ export class KaraokeBuscadorComponent implements OnDestroy {
     public yt: KaraokeYoutubeService,
     private meta: KaraokeMetadatosService,
     private salas: SalaService,
+    private catalogo: KaraokeCatalogoService,
     private sanitizer: DomSanitizer
   ) {}
 
@@ -252,6 +254,10 @@ export class KaraokeBuscadorComponent implements OnDestroy {
       sinTitulo: r.sinTitulo
     }, posicion));
     if (!ok) return false;
+    // Solo los vídeos que YouTube deja reproducir entran en el catálogo
+    if (!r.bloqueado) {
+      this.catalogo.registrar({ videoId: r.videoId, titulo: r.titulo, canal: r.canal, duracionSeg: r.duracionSeg, sinTitulo: r.sinTitulo });
+    }
     this.recien[r.videoId] = true;
     setTimeout(() => delete this.recien[r.videoId], 2500);
     this.mostrarAviso(r.sinTitulo ? 'Vídeo de YouTube (el título se completará al reproducirla)' : r.titulo, posicion);
