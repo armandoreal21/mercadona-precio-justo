@@ -212,18 +212,32 @@ export function reproducirCancion(est: EstadoKaraoke, uid: string): boolean {
     return true;
   }
   
-  // Si hay algo sonando (no parado), eliminar la canción actual
+  // Si hay algo sonando (no parado): quitar la actual, mover la target a posición 0, empezar
   if (est.indice >= 0 && est.indice < est.cola.length && est.fase !== 'parado') {
-    const idxActual = est.indice;
-    const idxQueQuiero = idx;
-    // Si la canción que queremos está después de la actual, su índice bajará en 1 al eliminar
-    const nuevoIdx = idxQueQuiero > idxActual ? idxQueQuiero - 1 : idxQueQuiero;
-    // Eliminar la canción actual
-    est.cola.splice(idxActual, 1);
-    // Poner a sonar la nueva
-    empezar(est, nuevoIdx);
+    // Paso 1: Extraer la canción que está sonando
+    const actual = est.cola.splice(est.indice, 1)[0];
+    
+    // Paso 2: Incrementar inicioId ANTES de pushear al historial (como hace empezar)
+    est.inicioId++;
+    
+    // Paso 3: Meter al historial con el nuevo inicioId (crear nuevo array para Firebase)
+    const entrada = { inicioId: est.inicioId, videoId: actual.videoId, titulo: actual.titulo, anadidaPor: actual.anadidaPor, ts: Date.now(), completa: false };
+    const nuevo_historial = [...est.historial, entrada];
+    est.historial = nuevo_historial.length > 50 ? nuevo_historial.slice(nuevo_historial.length - 50) : nuevo_historial;
+    
+    // Paso 4: Encontrar dónde quedó la canción que queremos (su índice bajó si estaba después)
+    const idxNuevo = est.cola.findIndex(c => c.uid === uid);
+    if (idxNuevo < 0) return false;
+    
+    // Paso 5: Mover esa canción a posición 0 (será la próxima a sonar)
+    const [cancion] = est.cola.splice(idxNuevo, 1);
+    est.cola.unshift(cancion);
+    
+    // Paso 6: Establecer el estado sin llamar a empezar (que pushearía la canción equivocada)
+    est.indice = 0;
+    est.fase = 'reproduciendo';
   } else {
-    // Si no hay nada sonando o está parado, simplemente poner a sonar
+    // Si no hay nada sonando, simplemente poner a sonar
     empezar(est, idx);
   }
   return true;
