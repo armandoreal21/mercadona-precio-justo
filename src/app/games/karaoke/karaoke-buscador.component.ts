@@ -21,10 +21,15 @@ import { anadirCancion, duracionOGuion, extraerVideoId } from './karaoke.logic';
     <div class="space-y-3">
       <form (ngSubmit)="accionPrincipal()" class="space-y-2">
         <div class="flex gap-2">
-          <input [(ngModel)]="texto" name="texto" (ngModelChange)="alEscribir()" type="search" autocomplete="off"
-                 enterkeyhint="go"
-                 [placeholder]="yt.disponible() ? 'Enlace de YouTube o canción…' : 'Pega aquí el enlace de YouTube…'"
-                 class="flex-1 min-w-0 bg-slate-800 border-2 border-slate-600 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-yellow-400 transition" />
+          <div class="flex-1 min-w-0 relative">
+            <input #searchInput [(ngModel)]="texto" name="texto" (ngModelChange)="alEscribir()" (keydown.enter)="accionPrincipal(); searchInput.blur()" 
+                   type="text" autocomplete="off" inputmode="text"
+                   enterkeyhint="go"
+                   [placeholder]="yt.disponible() ? 'Enlace de YouTube o canción…' : 'Pega aquí el enlace de YouTube…'"
+                   class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-3 py-2.5 pr-10 text-white focus:outline-none focus:border-yellow-400 transition" />
+            <button *ngIf="texto" type="button" (click)="texto = ''; searchInput.focus()" aria-label="Borrar" title="Borrar"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-lg leading-none">✕</button>
+          </div>
           <button type="submit" [disabled]="buscando || !texto.trim()"
                   class="px-4 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 text-purple-950 text-sm font-black disabled:opacity-40 active:scale-95 transition">
             Buscar

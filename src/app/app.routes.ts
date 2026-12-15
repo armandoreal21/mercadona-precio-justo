@@ -16,7 +16,7 @@ export const routes: Routes = [
   { path: 'unirse', component: UnirseSalaComponent },
   { path: 'cosechador', component: CosechadorComponent },
   // Sin enlace en la web: se entra escribiendo la URL
-  { path: 'gestion-catalogo', component: GestionCatalogoComponent },
+  // { path: 'gestion-catalogo', component: GestionCatalogoComponent }, // Desactivado: funcionalidad integrada en Catálogo
   { path: 'sala/:codigo', component: SalaShellComponent, canActivate: [SalaGuard] },
   { path: '**', redirectTo: 'unirse' }
 ];
