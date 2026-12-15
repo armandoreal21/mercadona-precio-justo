@@ -205,41 +205,22 @@ export function vaciarCola(est: EstadoKaraoke): boolean {
 export function reproducirCancion(est: EstadoKaraoke, uid: string): boolean {
   const idx = est.cola.findIndex(c => c.uid === uid);
   if (idx < 0) return false;
-  
-  // Si hace click en la misma canción que está actual/siguiente, simplemente reiniciar
+
+  // Es la que ya está sonando: se reinicia
   if (idx === est.indice && est.indice >= 0) {
     empezar(est, est.indice);
     return true;
   }
-  
-  // Si hay algo sonando (no parado): quitar la actual, mover la target a posición 0, empezar
-  if (est.indice >= 0 && est.indice < est.cola.length && est.fase !== 'parado') {
-    // Paso 1: Extraer la canción que está sonando
-    const actual = est.cola.splice(est.indice, 1)[0];
-    
-    // Paso 2: Incrementar inicioId ANTES de pushear al historial (como hace empezar)
-    est.inicioId++;
-    
-    // Paso 3: Meter al historial con el nuevo inicioId (crear nuevo array para Firebase)
-    const entrada = { inicioId: est.inicioId, videoId: actual.videoId, titulo: actual.titulo, anadidaPor: actual.anadidaPor, ts: Date.now(), completa: false };
-    const nuevo_historial = [...est.historial, entrada];
-    est.historial = nuevo_historial.length > 50 ? nuevo_historial.slice(nuevo_historial.length - 50) : nuevo_historial;
-    
-    // Paso 4: Encontrar dónde quedó la canción que queremos (su índice bajó si estaba después)
-    const idxNuevo = est.cola.findIndex(c => c.uid === uid);
-    if (idxNuevo < 0) return false;
-    
-    // Paso 5: Mover esa canción a posición 0 (será la próxima a sonar)
-    const [cancion] = est.cola.splice(idxNuevo, 1);
-    est.cola.unshift(cancion);
-    
-    // Paso 6: Establecer el estado sin llamar a empezar (que pushearía la canción equivocada)
-    est.indice = 0;
-    est.fase = 'reproduciendo';
-  } else {
-    // Si no hay nada sonando, simplemente poner a sonar
-    empezar(est, idx);
-  }
+
+  // La cola no se vacía ni se recorta: las cantadas son las anteriores a 'indice', así que basta con colocar la
+  // elegida justo detrás de la actual y avanzar el puntero. La que sonaba pasa sola a cantadas, las cantadas
+  // anteriores siguen donde estaban y las pendientes conservan su orden.
+  const [elegida] = est.cola.splice(idx, 1);
+  let actual = est.indice;
+  if (idx < actual) actual--; // se quitó una anterior al puntero
+  const pos = Math.max(0, est.fase === 'intermedio' ? actual : actual + 1);
+  est.cola.splice(pos, 0, elegida);
+  empezar(est, pos);
   return true;
 }
 
