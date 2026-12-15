@@ -6,7 +6,7 @@ import { EstadoKaraoke } from '../../core/models/sala.model';
 import { SalaService } from '../../sala.service';
 import { anadirCancion, duracionOGuion, miniaturaYoutube } from './karaoke.logic';
 import {
-  CATEGORIAS_CATALOGO, CategoriaCatalogo, ETIQUETA_SIN_CLASIFICAR, EntradaCatalogo, KaraokeCatalogoService
+  CategoriaCatalogo, CategoriaDef, ETIQUETA_SIN_CLASIFICAR, EntradaCatalogo, KaraokeCatalogoService
 } from './karaoke-catalogo.service';
 
 type OrdenCatalogo = 'masCantadas' | 'az' | 'recientes' | 'masSinSonar';
@@ -26,7 +26,7 @@ function normalizar(texto: string): string {
  * Limpia un título de ruido común en karaoke (KARAOKE, versión karaoke, etc.).
  * El título original se sigue guardando; esta función es solo para mostrar.
  */
-function limpiarTitulo(titulo: string): string {
+export function limpiarTitulo(titulo: string): string {
   if (!titulo) return '';
   let limpio = titulo;
   // Eliminar paréntesis que contengan karaoke/instrumental (case-insensitive)
@@ -42,6 +42,16 @@ function limpiarTitulo(titulo: string): string {
   // Eliminar espacios múltiples
   limpio = limpio.replace(/\s+/g, ' ');
   return limpio.trim();
+}
+
+/** Detecta si un título contiene variantes como Dúo, Dueto, Ft., Feat. */
+export function extraerVariantes(titulo: string): string[] {
+  if (!titulo) return [];
+  const variantes: string[] = [];
+  if (/dúo|dueto|ft\.|feat\./i.test(titulo)) {
+    variantes.push('dúo');
+  }
+  return variantes;
 }
 
 
@@ -117,9 +127,9 @@ function porTitulo(a: EntradaCatalogo, b: EntradaCatalogo): number {
             </button>
             <!-- Tocar el texto = detalle -->
             <button type="button" (click)="abrirDetalle(e)" aria-label="Ver detalle" class="min-w-0 flex-1 text-left">
-              <div class="text-[13px] font-semibold leading-tight line-clamp-2">{{ limpiar(e.titulo) }}</div>
+              <div class="text-[13px] font-semibold leading-tight line-clamp-2">{{ limpiar(e.titulo) }}<span *ngFor="let v of variantes(e.titulo)" class="ml-1 text-xs bg-purple-700/60 px-1.5 py-0.5 rounded text-purple-100">👥</span></div>
               <div class="text-[11px] text-slate-400 mt-0.5 truncate">
-                <span *ngIf="e.categoria" class="text-yellow-300">{{ catalogo.etiquetaCategoria(e.categoria) }}</span><span *ngIf="e.categoria && e.canal"> · </span>{{ e.canal }}<span *ngIf="veces(e) > 0" class="text-cyan-300"> · En cola ({{ veces(e) }})</span>
+                <span *ngIf="!catalogo.sinClasificar(e)" class="text-yellow-300">{{ catalogo.etiquetaCategoria(e.categoria) }}</span><span *ngIf="!catalogo.sinClasificar(e) && e.canal"> · </span>{{ e.canal }}<span *ngIf="veces(e) > 0" class="text-cyan-300"> · En cola ({{ veces(e) }})</span>
               </div>
             </button>
           </div>
@@ -214,7 +224,7 @@ export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
   @Output() previsualizando = new EventEmitter<boolean>();
 
   readonly ordenes = ORDENES;
-  readonly categorias = CATEGORIAS_CATALOGO;
+  get categorias(): ReadonlyArray<CategoriaDef> { return this.catalogo.categorias(); }
   readonly etiquetaSinClasificar = ETIQUETA_SIN_CLASIFICAR;
 
   texto = '';
@@ -235,6 +245,8 @@ export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
   private cacheClave = '';
   private cacheVisibles: EntradaCatalogo[] = [];
   private opcionesOrigen: EntradaCatalogo[] | null = null;
+  private opcionesCategorias: ReadonlyArray<CategoriaDef> | null = null;
+  private cacheCategorias: ReadonlyArray<CategoriaDef> | null = null;
   private opcionesCache: { clave: string; etiqueta: string; total: number }[] = [];
 
   constructor(
@@ -256,6 +268,7 @@ export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
   miniatura(id: string): string { return miniaturaYoutube(id, 'mqdefault'); }
   duracion(seg: number): string { return duracionOGuion(seg); }
   limpiar(titulo: string): string { return limpiarTitulo(titulo); }
+  variantes(titulo: string): string[] { return extraerVariantes(titulo); }
 
   fecha(ts: number): string {
     return new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -277,11 +290,12 @@ export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
   visibles(): EntradaCatalogo[] {
     const origen = this.catalogo.lista();
     const clave = `${this.texto}|${this.orden}|${this.filtro}`;
-    if (origen === this.cacheOrigen && clave === this.cacheClave) return this.cacheVisibles;
+    const cats = this.catalogo.categorias();
+    if (origen === this.cacheOrigen && clave === this.cacheClave && cats === this.cacheCategorias) return this.cacheVisibles;
 
     const q = normalizar(this.texto.trim());
     let lista = origen.filter(e => {
-      if (this.filtro === 'sinClasificar' ? e.categoria !== null : (this.filtro !== 'todas' && e.categoria !== this.filtro)) return false;
+      if (this.filtro === 'sinClasificar' ? !this.catalogo.sinClasificar(e) : (this.filtro !== 'todas' && e.categoria !== this.filtro)) return false;
       return !q || normalizar(e.titulo).includes(q) || normalizar(e.canal).includes(q);
     });
     switch (this.orden) {
@@ -292,19 +306,22 @@ export class KaraokeCatalogoComponent implements OnInit, OnDestroy {
     }
     this.cacheOrigen = origen;
     this.cacheClave = clave;
+    this.cacheCategorias = cats;
     this.cacheVisibles = lista;
     return lista;
   }
 
   opcionesFiltro(): { clave: string; etiqueta: string; total: number }[] {
     const origen = this.catalogo.lista();
-    if (origen === this.opcionesOrigen) return this.opcionesCache;
+    const cats = this.catalogo.categorias();
+    if (origen === this.opcionesOrigen && cats === this.opcionesCategorias) return this.opcionesCache;
     const opciones = [{ clave: 'todas', etiqueta: 'Todas las categorías', total: origen.length }];
     for (const c of this.categorias) {
       opciones.push({ clave: c.clave, etiqueta: c.etiqueta, total: origen.filter(e => e.categoria === c.clave).length });
     }
-    opciones.push({ clave: 'sinClasificar', etiqueta: this.etiquetaSinClasificar, total: origen.filter(e => e.categoria === null).length });
+    opciones.push({ clave: 'sinClasificar', etiqueta: this.etiquetaSinClasificar, total: origen.filter(e => this.catalogo.sinClasificar(e)).length });
     this.opcionesOrigen = origen;
+    this.opcionesCategorias = cats;
     this.opcionesCache = opciones;
     return opciones;
   }

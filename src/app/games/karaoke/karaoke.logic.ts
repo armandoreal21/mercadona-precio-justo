@@ -201,11 +201,31 @@ export function vaciarCola(est: EstadoKaraoke): boolean {
 // Reproducción
 // ---------------------------------------------------------------------------
 
-/** Salta directamente a una canción de la lista (pendiente o ya cantada). */
+/** Descarta la canción actual y pone a sonar la seleccionada (el resto de la cola se mantiene). */
 export function reproducirCancion(est: EstadoKaraoke, uid: string): boolean {
   const idx = est.cola.findIndex(c => c.uid === uid);
   if (idx < 0) return false;
-  empezar(est, idx);
+  
+  // Si hace click en la misma canción que está actual/siguiente, simplemente reiniciar
+  if (idx === est.indice && est.indice >= 0) {
+    empezar(est, est.indice);
+    return true;
+  }
+  
+  // Si hay algo sonando (no parado), eliminar la canción actual
+  if (est.indice >= 0 && est.indice < est.cola.length && est.fase !== 'parado') {
+    const idxActual = est.indice;
+    const idxQueQuiero = idx;
+    // Si la canción que queremos está después de la actual, su índice bajará en 1 al eliminar
+    const nuevoIdx = idxQueQuiero > idxActual ? idxQueQuiero - 1 : idxQueQuiero;
+    // Eliminar la canción actual
+    est.cola.splice(idxActual, 1);
+    // Poner a sonar la nueva
+    empezar(est, nuevoIdx);
+  } else {
+    // Si no hay nada sonando o está parado, simplemente poner a sonar
+    empezar(est, idx);
+  }
   return true;
 }
 

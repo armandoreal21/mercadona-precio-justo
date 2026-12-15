@@ -45,6 +45,24 @@ export class KaraokeMetadatosService {
     return oembed ?? this.sinDatos(videoId);
   }
 
+  /**
+   * Versión rápida para altas masivas: solo oEmbed (una petición ligera, sin reproductor oculto).
+   * No da duración (se completa la primera vez que suena). Si oEmbed no responde, usa obtener().
+   * Lanza ErrorVideo('no_existe') si el vídeo no existe; marca bloqueado si no se puede incrustar.
+   */
+  async obtenerRapido(videoId: string): Promise<ResultadoYoutube> {
+    try {
+      const r = await this.viaOembed(videoId);
+      if (r) return r;
+    } catch (e) {
+      if (e instanceof ErrorVideo) {
+        if (e.codigo === 'no_existe') throw e;
+        return { ...this.sinDatos(videoId), bloqueado: true };
+      }
+    }
+    return this.obtener(videoId);
+  }
+
   private resultado(videoId: string, titulo: string, canal: string, duracionSeg: number, sinTitulo = false): ResultadoYoutube {
     return {
       videoId, titulo, canal, descripcion: '', duracionSeg, publicadoEn: '', vistas: null,

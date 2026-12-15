@@ -6,6 +6,7 @@ import {
   duracionOGuion, eliminarCancion, limpiarCantadas, miniaturaYoutube, minutosHasta, moverCancion, primeraPendiente,
   reproducirCancion, repetirCancion, resumenPendiente, vaciarCola
 } from './karaoke.logic';
+import { extraerVariantes } from './karaoke-catalogo.component';
 
 type SituacionFila = 'cantada' | 'actual' | 'siguiente' | 'pendiente';
 
@@ -102,7 +103,7 @@ function limpiarTitulo(titulo: string): string {
                   <span *ngIf="situacion(i) === 'pendiente' && estado.indice >= 0" class="text-[10px] text-slate-400">en ~{{ minutos(i) }} min</span>
                   <span *ngIf="c.error" class="text-[10px] font-bold text-rose-300" [title]="c.error">⚠ No se pudo reproducir</span>
                 </div>
-                <div class="text-sm font-semibold leading-tight line-clamp-2" [title]="c.titulo">{{ limpiarTitulo(c.titulo) }}</div>
+                <div class="text-sm font-semibold leading-tight line-clamp-2" [title]="c.titulo">{{ limpiarTitulo(c.titulo) }}<span *ngFor="let v of variantes(c.titulo)" class="ml-1 text-xs bg-purple-700/60 px-1.5 py-0.5 rounded text-purple-100">👥</span></div>
                 <div class="text-[11px] text-slate-400 truncate">🎤 {{ c.anadidaPor || 'Anónimo' }} · {{ c.canal }}</div>
               </div>
             </div>
@@ -195,6 +196,7 @@ export class KaraokeColaComponent {
   duracion(seg: number): string { return duracionOGuion(seg); }
   minutos(i: number): number { return minutosHasta(this.estado, i); }
   limpiarTitulo(titulo: string): string { return limpiarTitulo(titulo); }
+  variantes(titulo: string): string[] { return extraerVariantes(titulo); }
 
   private cambiar(fn: (est: EstadoKaraoke) => boolean): void {
     void this.salas.mutarKaraoke(this.codigo, fn, false);
