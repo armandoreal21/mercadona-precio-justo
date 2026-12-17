@@ -730,6 +730,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                   <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-400 w-14">Color</span>
                     <button *ngFor="let c of dibPaleta" (click)="dibElegirColor(c)" [style.background]="c" [class.ring-4]="dibColor === c" class="w-8 h-8 rounded-full border-2 border-white ring-cyan-400"></button>
+                    <button type="button" (click)="dibActivarBucket()" [class.ring-4]="dibModoBucket" class="px-2 py-1 rounded-lg bg-slate-700 border border-slate-500 text-white text-xs font-bold ring-cyan-400" title="Bote de pintura (bucket fill)">🪣</button>
                     <button type="button" (click)="dibGrosorAbierto = !dibGrosorAbierto" class="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-700 border border-slate-500 text-white text-xs" title="Cambiar grosor del pincel">
                       <span class="rounded-full bg-white inline-block" [style.width.px]="dibGrosor" [style.height.px]="dibGrosor"></span>
                       {{ dibGrosorAbierto ? '▲' : '▼' }}
@@ -2199,22 +2200,38 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   dibInicio(ev: PointerEvent): void {
     if (!this.esCapitan || this.dibValidando) return;
     (ev.currentTarget as Element).setPointerCapture(ev.pointerId);
-    this.dibDibujando = true;
     this.dibActual = [this.dibXY(ev)];
+    if (!this.dibModoBucket) this.dibDibujando = true;
   }
 
   dibMover(ev: PointerEvent): void {
-    if (!this.dibDibujando) return;
+    if (!this.dibDibujando || this.dibModoBucket) return;
     this.dibActual = [...this.dibActual, this.dibXY(ev)];
   }
 
   async dibFin(): Promise<void> {
-    if (!this.dibDibujando) return;
-    this.dibDibujando = false;
-    const trazo = this.dibActual;
-    this.dibActual = [];
-    if (trazo.length >= 2 && this.sala && this.currentName) {
-      await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, { c: this.dibColor, g: this.dibGrosor, p: trazo });
+    if (this.dibModoBucket && this.dibActual.length === 1) {
+      // Bucket fill: circulo relleno
+      const centro = this.dibActual[0];
+      const radio = this.dibGrosor * 3;
+      const puntos: number[][] = [];
+      const numPuntos = 24;
+      for (let i = 0; i < numPuntos; i++) {
+        const ang = (i / numPuntos) * Math.PI * 2;
+        puntos.push([centro[0] + Math.cos(ang) * radio, centro[1] + Math.sin(ang) * radio]);
+      }
+      puntos.push(puntos[0]);
+      this.dibActual = [];
+      if (this.sala && this.currentName) {
+        await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, { c: this.dibColor, g: 1, p: puntos });
+      }
+    } else if (this.dibDibujando) {
+      this.dibDibujando = false;
+      const trazo = this.dibActual;
+      this.dibActual = [];
+      if (trazo.length >= 2 && this.sala && this.currentName) {
+        await this.salaService.anadirTrazoDibujo(this.sala.codigo, this.currentName, { c: this.dibColor, g: this.dibGrosor, p: trazo });
+      }
     }
   }
 
@@ -2224,6 +2241,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
   dibGrosor = 4;
   dibColor = '#111827';
   dibAmpliado = false;
+  dibModoBucket = false;
 
   dibElegirGrosor(g: number): void {
     this.dibGrosor = g;
@@ -2231,6 +2249,10 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   dibElegirColor(c: string): void {
     this.dibColor = c;
+  }
+
+  dibActivarBucket(): void {
+    this.dibModoBucket = !this.dibModoBucket;
   }
 
   dibAbrirAmpliado(): void {
@@ -4062,6 +4084,7 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (clave !== this.claveTurno) {
       this.claveTurno = clave;
       this.recorrido = [];
+      this.dibModoBucket = false;
     }
     // El popup de pantalla completa de Dibújalo solo puede quedar abierto mientras el capitán de este dispositivo está dibujando.
     // Si el turno cambia, termina o pasa a validación, se cierra en este dispositivo (antes quedaba abierto para el capitán anterior).
