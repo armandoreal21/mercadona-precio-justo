@@ -908,7 +908,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
             </div>
             <div *ngSwitchCase="'palabra'" class="space-y-2">
               <div class="text-xs text-slate-400">Ordena estas letras para formar una palabra:</div>
-              <div class="flex justify-center gap-1 flex-wrap"><span *ngFor="let s of slotsPalabra" class="w-8 h-9 rounded-lg border-2 flex items-center justify-center font-black" [ngClass]="s.fijada ? 'border-amber-400 bg-amber-900/40 text-amber-200' : 'border-slate-600 text-slate-500'">{{ s.letra || '_' }}</span></div>
+              <div class="flex justify-center gap-1 flex-wrap"><span *ngFor="let s of slotsVista" class="w-8 h-9 rounded-lg border-2 flex items-center justify-center font-black" [ngClass]="s.ok ? 'border-emerald-400 bg-emerald-600 text-white animate-bounce' : (palabraFalloActivo ? 'border-rose-500 bg-rose-950/60 text-rose-300 animate-pulse' : (s.fijada ? 'border-amber-400 bg-amber-900/40 text-amber-200' : 'border-slate-600 text-slate-500'))">{{ s.letra || '_' }}</span></div>
               <div class="flex flex-wrap justify-center gap-2">
                 <span *ngFor="let l of t.panel.letras; let i = index" class="w-10 h-10 rounded-lg bg-slate-800 border-2 border-cyan-500 flex items-center justify-center font-black text-lg" [class.opacity-30]="escrituraPal.includes(i) || reservadasPal.has(i)">{{ l }}</span>
               </div>
@@ -1239,6 +1239,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
                 </div>
                 <div *ngIf="palabrasMiEquipo" class="flex flex-col sm:flex-row gap-2 w-full max-w-md mx-auto">
                   <input [(ngModel)]="palabraPal" (keyup.enter)="enviarPalabraPal()" autocomplete="off" placeholder="Escribe una palabra" class="w-full sm:flex-1 bg-slate-900 border-2 border-slate-600 rounded-xl px-3 py-2 text-white font-bold uppercase focus:outline-none focus:border-cyan-400" />
+                  <button (click)="borrarLetraPal()" [disabled]="!palabraPal" class="w-full sm:w-auto bg-slate-800 border border-slate-600 text-slate-200 font-bold py-2 sm:py-0 px-4 rounded-xl disabled:opacity-40">⌫ Borrar</button>
                   <button (click)="enviarPalabraPal()" class="w-full sm:w-auto bg-cyan-400 hover:bg-cyan-300 text-slate-900 font-black py-2 sm:py-0 px-4 rounded-xl">Añadir</button>
                 </div>
                 <div *ngIf="palabraErrPal" class="text-rose-300 text-xs text-center">{{ palabraErrPal }}</div>
@@ -1426,7 +1427,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
         <div *ngIf="esCapitan && t.tipo === 'palabra'" class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
           <div class="text-xs text-emerald-300 font-bold text-center">Pulsa las letras en orden. Las que ya están fijadas no hace falta pulsarlas.</div>
           <div class="flex justify-center gap-1 flex-wrap">
-            <span *ngFor="let s of slotsPalabra" class="w-9 h-10 rounded-lg border-2 flex items-center justify-center font-black text-lg" [ngClass]="palabraFalloActivo ? 'border-rose-500 bg-rose-950/60 text-rose-300 animate-pulse' : (s.fijada ? 'border-amber-400 bg-amber-900/40 text-amber-200' : (s.letra ? 'border-cyan-400 bg-slate-950 text-white' : 'border-slate-600 text-slate-600'))">{{ s.letra || '_' }}</span>
+            <span *ngFor="let s of slotsVista" class="w-9 h-10 rounded-lg border-2 flex items-center justify-center font-black text-lg" [ngClass]="s.ok ? 'border-emerald-400 bg-emerald-600 text-white animate-bounce' : (palabraFalloActivo ? 'border-rose-500 bg-rose-950/60 text-rose-300 animate-pulse' : (s.fijada ? 'border-amber-400 bg-amber-900/40 text-amber-200' : (s.letra ? 'border-cyan-400 bg-slate-950 text-white' : 'border-slate-600 text-slate-600')))">{{ s.letra || '_' }}</span>
           </div>
           <div class="flex flex-wrap justify-center gap-2">
             <button *ngFor="let l of t.panel.letras; let i = index" (click)="pulsarFichaCap(i)" [disabled]="fichaCapDeshabilitada(i)" class="w-10 h-11 rounded-lg font-black text-lg bg-gradient-to-b from-amber-200 to-amber-400 text-slate-950 disabled:opacity-30 active:scale-95 transition">{{ l }}</button>
@@ -2962,6 +2963,19 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     return !!f && this.ahora - f < 1500;
   }
 
+  /** Casillas a mostrar: durante unos segundos tras acertar, la palabra acertada en verde; si no, las casillas normales. */
+  get slotsVista(): any[] {
+    const a = this.palabraAcierto;
+    if (a) return [...a.palabra.toUpperCase()].map(l => ({ letra: l, fijada: false, ok: true }));
+    return (this.slotsPalabra as any[]).map(s => ({ ...s, ok: false }));
+  }
+
+  /** Aviso a todo el equipo cuando se acierta una palabra desordenada (unos segundos). */
+  get palabraAcierto(): { palabra: string; puntos: number } | null {
+    const a = (this.est?.turno as any)?.acierto;
+    return a && this.ahora - a.t < 500 ? a : null;
+  }
+
   async pedirPistaPal(): Promise<void> {
     if (!this.sala || !this.currentName) return;
     await this.salaService.pedirPistaPalabraMinijuego(this.sala.codigo, this.currentName);
@@ -3149,6 +3163,16 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
     if (this.palabraIdx.includes(i) || !letras[i]) return;
     this.palabraIdx = [...this.palabraIdx, i];
     this.palabraPal = (this.palabraPal || '') + letras[i];
+  }
+
+  /** Quita la última letra escrita: su ficha vuelve a estar disponible en el tablero. */
+  borrarLetraPal(): void {
+    this.sincronizarIdxPal();
+    if (!this.palabraIdx.length) return;
+    this.palabraIdx = this.palabraIdx.slice(0, -1);
+    const letras: string[] = this.palabrasP?.letras || [];
+    this.palabraPal = this.palabraIdx.map(i => letras[i]).join('');
+    this.palabraErrPal = null;
   }
 
   async enviarPalabraPal(): Promise<void> {

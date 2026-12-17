@@ -4507,6 +4507,8 @@ export class SalaService {
         this.cerrarTurnoMinijuego(sala, est);
       } else if (validarRespuesta(t.tipo, t.solucion, respuesta)) {
         t.aciertos += t.tipo === 'palabra' ? 3 : 1;
+        // Palabra desordenada: se guarda la palabra acertada para que todo el equipo vea el aviso
+        if (t.tipo === 'palabra') (t as any).acierto = { palabra: String(t.solucion), puntos: 3, t: Date.now() };
         this.siguientePuzleMinijuego(sala, est);
       } else if (t.tipo === 'palabra') {
         // Palabra desordenada: un fallo no resta; solo se avisa para que lo vuelvan a intentar
