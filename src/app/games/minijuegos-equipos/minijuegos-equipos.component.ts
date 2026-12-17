@@ -1662,6 +1662,7 @@ const VISTAS_UNICAS: Record<string, VFila[]> = {
           <div *ngFor="let eq of equipos" class="bg-slate-800 rounded-lg p-2">
             <div class="text-xs text-slate-300">{{ eq.nombre }}</div>
             <div class="text-xl font-black text-yellow-300">{{ est.puntos[eq.id] || 0 }}</div>
+            <div class="text-[11px] text-slate-300">Esta ronda: {{ aciertosRonda[eq.id] || 0 }}</div>
             <div class="text-[11px] text-slate-400">Aciertos totales: {{ est.aciertosTotales[eq.id] || 0 }}</div>
           </div>
         </div>
@@ -1815,6 +1816,11 @@ export class MinijuegosEquiposComponent implements OnInit, OnDestroy {
 
   get est(): EstadoMinijuegos | null {
     return this.sala?.estadoMinijuegos ?? null;
+  }
+
+  /** Aciertos de cada equipo en la ronda global en curso (solo para el marcador). */
+  get aciertosRonda(): Record<string, number> {
+    return this.est ? this.salaService.aciertosRondaMinijuegos(this.est) : {};
   }
 
   get equipos() {

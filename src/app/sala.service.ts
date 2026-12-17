@@ -2195,6 +2195,9 @@ export class SalaService {
       const [a, b] = [...delaRonda].sort((x, y) => (y.aciertos - x.aciertos) || (x.errores - y.errores));
       if (a.aciertos !== b.aciertos || a.errores !== b.errores) {
         est.puntos[a.equipoId] = (est.puntos[a.equipoId] || 0) + 1;
+      } else {
+        // Empate total en aciertos y errores: ambos equipos suman punto
+        est.puntos[b.equipoId] = (est.puntos[b.equipoId] || 0) + 1;
       }
     }
 
@@ -2241,6 +2244,9 @@ export class SalaService {
       if (a.aciertos >= 1) est.puntos[a.equipoId] = (est.puntos[a.equipoId] || 0) + 1;
     } else if (a.aciertos !== b.aciertos || a.errores !== b.errores) {
       est.puntos[a.equipoId] = (est.puntos[a.equipoId] || 0) + 1;
+    } else {
+      // Empate total en aciertos y errores: ambos equipos suman punto
+      est.puntos[b.equipoId] = (est.puntos[b.equipoId] || 0) + 1;
     }
     delete (est as any).vofCiclo;
     est.turno = null;
@@ -2251,6 +2257,22 @@ export class SalaService {
     }
     est.ronda += 1;
     this.abrirTurnoMinijuego(sala, est, equipos[(est.ronda - 1) % equipos.length]);
+  }
+
+  /** Aciertos de cada equipo en la ronda global en curso: turnos ya cerrados más el turno o bloque abierto. Solo informativo; no toca puntos ni el total. */
+  aciertosRondaMinijuegos(est: EstadoMinijuegos): Record<string, number> {
+    const res: Record<string, number> = {};
+    (est.equiposOrden || []).forEach(e => { res[e] = 0; });
+    (est.resultados || []).filter(r => r.ronda === est.ronda).forEach(r => { res[r.equipoId] = (res[r.equipoId] || 0) + (r.aciertos || 0); });
+    const t: any = est.turno;
+    if (t && t.equipoId !== 'todos') {
+      // Verdadero o falso: los turnos cerrados del bloque están en su acumulador hasta que el bloque termina
+      if (t.tipo === 'vof') {
+        Object.entries((est as any).vofCiclo?.acum || {}).forEach(([e, a]: [string, any]) => { res[e] = (res[e] || 0) + (a.aciertos || 0); });
+      }
+      res[t.equipoId] = (res[t.equipoId] || 0) + (t.aciertos || 0);
+    }
+    return res;
   }
 
   private determinarGanadorMinijuegos(est: EstadoMinijuegos): void {
