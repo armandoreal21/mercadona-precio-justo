@@ -58,6 +58,11 @@ export function barajar<T>(lista: T[]): T[] {
   return c;
 }
 
+/** Orden de salida de un banco: primero lo que nunca ha salido y después lo que lleva más tiempo sin salir. Los empates se reparten al azar. */
+export function masAntiguo<T>(lista: T[], idOf: (x: T) => string, uso: (id: string) => number): T[] {
+  return barajar(lista).sort((a, b) => uso(idOf(a)) - uso(idOf(b)));
+}
+
 /** Reparte las piezas entre los ayudantes. Si hay menos piezas que personas, se repiten. */
 function repartir(items: string[], n: number): string[] {
   const base = items.length ? items : ['Sin datos adicionales.'];
@@ -66,7 +71,7 @@ function repartir(items: string[], n: number): string[] {
 }
 
 /** Genera un puzle del tipo indicado. El nivel sube la dificultad; el resultado es aleatorio. */
-export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: number, usadas: string[] = [], catalogo: any[] = []): Puzle {
+export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: number, uso: (id: string) => number = () => 0, catalogo: any[] = []): Puzle {
   const n = Math.max(1, ayudantes);
   const L = Math.max(1, nivel);
   switch (tipo) {
@@ -76,7 +81,7 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'codigo': return generarCodigo(L, n);
     case 'metro': return generarMetro(L, n);
     case 'ecuacion': return generarEcuacion(L, n);
-    case 'palabra': return generarPalabraTodos(L, n, usadas, catalogo);
+    case 'palabra': return generarPalabraTodos(L, n, uso, catalogo);
     case 'carrera': return generarCarrera(L, n);
     case 'torres': return generarTorres(L, n);
     case 'pinta': return generarPinta(L, n);
@@ -96,11 +101,11 @@ export function generarPuzle(tipo: TipoMinijuego, nivel: number, ayudantes: numb
     case 'subasta': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'precio': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
     case 'ubicaciones': return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
-    case 'linea': return generarLinea(L, n, usadas, catalogo);
-    case 'ranking': return generarRanking(L, n, usadas, catalogo);
-    case 'dibujo': return generarDibujo(L, n, usadas, catalogo);
-    case 'mimica': return generarDibujo(L, n, usadas, catalogo);
-    case 'vof': return generarVof(L, n, usadas, catalogo);
+    case 'linea': return generarLinea(L, n, uso, catalogo);
+    case 'ranking': return generarRanking(L, n, uso, catalogo);
+    case 'dibujo': return generarDibujo(L, n, uso, catalogo);
+    case 'mimica': return generarDibujo(L, n, uso, catalogo);
+    case 'vof': return generarVof(L, n, uso, catalogo);
   }
 }
 
@@ -664,15 +669,12 @@ function normalizarPalabra(t: string): string {
 interface PistaPalabra { texto: string; comprueba: (w: string) => boolean; }
 
 /** Palabra desordenada, versión presencial: todos ven las letras; el capitán escribe la palabra que le digan. Las palabras vienen de assets/games/palabra-desordenada/palabras.json. */
-function generarPalabraTodos(L: number, n: number, usadas: string[] = [], catalogo: string[] = []): Puzle {
+function generarPalabraTodos(L: number, n: number, uso: (id: string) => number = () => 0, catalogo: string[] = []): Puzle {
   // Sube despacio: cada longitud dura dos niveles (4 letras en 1-2, 5 en 3-4, ... 8 desde el 9)
   const longitud = Math.min(4 + Math.floor((L - 1) / 2), 9);
   const base = catalogo.length ? catalogo : ['casa', 'mesa', 'luna', 'perro'];
   const delLargo = base.filter(p => p.length === longitud);
-  let candidatas = delLargo.filter(p => !usadas.includes(p));
-  if (!candidatas.length) candidatas = delLargo;
-  if (!candidatas.length) candidatas = base;
-  const palabra = pick(candidatas);
+  const palabra = masAntiguo(delLargo.length ? delLargo : base, p => p, uso)[0];
   let letras = barajar(palabra.toUpperCase().split(''));
   let intentos = 0;
   while (letras.join('') === palabra.toUpperCase() && intentos++ < 20) letras = barajar(palabra.toUpperCase().split(''));
@@ -2022,14 +2024,13 @@ export function comprobarJuego(tipo: TipoMinijuego, estado: any, solucionTxt: st
 // Línea de tiempo: se eligen eventos del banco (eventos.json), se ordenan por fecha y el equipo los ordena.
 // Nivel 1 = eventos de nivel 1; sube la dificultad con más eventos y más niveles. Sin fechas repetidas.
 // ------------------------------------------------------------------
-export function generarLinea(L: number, n: number, usadas: string[] = [], eventos: any[] = []): Puzle {
+export function generarLinea(L: number, n: number, uso: (id: string) => number = () => 0, eventos: any[] = []): Puzle {
   const niveles = L <= 1 ? [1] : L <= 3 ? [1, 2] : [1, 2, 3];
   const k = Math.min(5, 2 + L);                       // etapa 1: 3 eventos, etapa 2: 4, etapa 3: 5
-  let candidatos = eventos.filter(e => niveles.includes(e.nivel) && !usadas.includes(e.id));
-  if (candidatos.length < k) candidatos = eventos.filter(e => niveles.includes(e.nivel));
+  let candidatos = eventos.filter(e => niveles.includes(e.nivel));
   if (candidatos.length < k) candidatos = eventos;
   const elegidos: any[] = [];
-  for (const e of barajar(candidatos)) {
+  for (const e of masAntiguo(candidatos, x => x.id, uso)) {
     if (elegidos.length >= k) break;
     if (elegidos.some(x => x.anio === e.anio)) continue;
     elegidos.push(e);
@@ -2057,17 +2058,15 @@ export function generarLinea(L: number, n: number, usadas: string[] = [], evento
 // y solo se resuelve cuando todos confirman. Cada elemento bien colocado suma 1 punto.
 // Nivel 1 = 3 elementos; luego 4 y 5. Sin valores repetidos dentro de una etapa.
 // ------------------------------------------------------------------
-export function generarRanking(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
+export function generarRanking(L: number, n: number, uso: (id: string) => number = () => 0, banco: any[] = []): Puzle {
   const k = Math.min(5, 2 + L);
   const temas = [...new Set(banco.map(b => b.tema))];
   const temasValidos = temas.filter(t => banco.filter(b => b.tema === t).length >= k);
   const tema = temasValidos.length ? pick(temasValidos) : temas[0];
   if (tema === undefined) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
   const delTema = banco.filter(b => b.tema === tema);
-  let candidatos = delTema.filter(b => !usadas.includes(b.id));
-  if (candidatos.length < k) candidatos = delTema;
   const elegidos: any[] = [];
-  for (const b of barajar(candidatos)) {
+  for (const b of masAntiguo(delTema, x => x.id, uso)) {
     if (elegidos.length >= k) break;
     if (elegidos.some(x => x.valor === b.valor)) continue;
     elegidos.push(b);
@@ -2094,11 +2093,9 @@ export function generarRanking(L: number, n: number, usadas: string[] = [], banc
 }
 
 /** Dibújalo: frase al azar del banco. Solo el capitán ve el texto; el resto ve la categoría y el dibujo. */
-export function generarDibujo(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
-  const libres = banco.filter(b => !usadas.includes(b.id));
-  const pool = libres.length ? libres : banco;
-  if (!pool.length) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
-  const item = pick(pool);
+export function generarDibujo(L: number, n: number, uso: (id: string) => number = () => 0, banco: any[] = []): Puzle {
+  if (!banco.length) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+  const item = masAntiguo(banco, b => b.id, uso)[0];
   return {
     panel: { id: item.id, categoria: item.categoria, texto: item.texto, trazos: [] },
     pistas: Array.from({ length: n }, () => ''),
@@ -2107,11 +2104,9 @@ export function generarDibujo(L: number, n: number, usadas: string[] = [], banco
 }
 
 /** Verdadero o falso: una afirmación al azar del banco. El capitán decide; la respuesta se revela al resolver. */
-export function generarVof(L: number, n: number, usadas: string[] = [], banco: any[] = []): Puzle {
-  const libres = banco.filter(b => !usadas.includes(b.id));
-  const pool = libres.length ? libres : banco;
-  if (!pool.length) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
-  const item = pick(pool);
+export function generarVof(L: number, n: number, uso: (id: string) => number = () => 0, banco: any[] = []): Puzle {
+  if (!banco.length) return { panel: {}, pistas: Array.from({ length: n }, () => ''), solucion: null };
+  const item = masAntiguo(banco, b => b.id, uso)[0];
   return {
     panel: { id: item.id, categoria: item.categoria, afirmacion: item.afirmacion, respuesta: item.respuesta, explicacion: item.explicacion },
     pistas: Array.from({ length: n }, () => ''),

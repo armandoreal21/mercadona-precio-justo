@@ -7,7 +7,7 @@ import { ModoJuego } from './core/models/game.model';
 import { EstadoUbicaciones, UbicacionAportada, RondaUbicaciones, EstimacionUbicacion } from './core/models/sala.model';
 import { EstadoKaraoke } from './core/models/sala.model';
 import { estadoKaraokeInicial, normalizarEstadoKaraoke } from './games/karaoke/karaoke.logic';
-import { TIPOS_MINIJUEGO, generarPuzle, validarRespuesta, barajar, PENALIZACION_ERROR_MS, SEG_TURNO_DEFAULT, aplicarAccionJuego, comprobarJuego, aplicarControlReactor, aplicarAccionPuntero, aplicarSemaforo, aplicarBarco, aplicarCocina, aplicarGrua, aplicarQuienVaPrimero, nuevaEtapaQVP, aplicarSimon, generarLetrasPalabras, validarLetrasPalabras, ganadoresRondaPalabras } from './games/minijuegos-equipos/minijuegos.logic';
+import { TIPOS_MINIJUEGO, generarPuzle, validarRespuesta, barajar, masAntiguo, PENALIZACION_ERROR_MS, SEG_TURNO_DEFAULT, aplicarAccionJuego, comprobarJuego, aplicarControlReactor, aplicarAccionPuntero, aplicarSemaforo, aplicarBarco, aplicarCocina, aplicarGrua, aplicarQuienVaPrimero, nuevaEtapaQVP, aplicarSimon, generarLetrasPalabras, validarLetrasPalabras, ganadoresRondaPalabras } from './games/minijuegos-equipos/minijuegos.logic';
 
 export { Sala, Jugador, ResultadoRonda, HistorialRonda, Equipo, EstadoPalabraMasLarga, PalabraAportada, SeleccionEquipoPalabra, ModoPuntuacionPalabras, DificultadPalabras };
 
@@ -2062,6 +2062,8 @@ export class SalaService {
     est.puntos = est.puntos || {};
     est.aciertosTotales = est.aciertosTotales || {};
     est.tiempoTurnoSeg = est.tiempoTurnoSeg || SEG_TURNO_DEFAULT;
+    (est as any).usoBancos = (est as any).usoBancos || {};
+    (est as any).usoSeq = (est as any).usoSeq || 0;
     return est;
   }
 
@@ -2075,9 +2077,38 @@ export class SalaService {
     return Math.max(1, this.miembrosDeEquipo(sala, equipoId).filter(n => n !== capitan).length);
   }
 
-  /** Guarda la palabra que ha salido para no repetirla en esta partida. */
-  private registrarPalabraUsada(est: EstadoMinijuegos, solucion: any): void {
-    (est as any).palabrasUsadas = [...((est as any).palabrasUsadas || []), String(solucion)];
+  /** Contador de salidas por banco: cuántas veces ha salido cada elemento y en qué orden. Vive en la sala y no se reinicia al empezar otra partida. */
+  private usoDe(est: EstadoMinijuegos): Record<string, Record<string, { n: number; u: number }>> {
+    (est as any).usoBancos = (est as any).usoBancos || {};
+    return (est as any).usoBancos;
+  }
+
+  /** Clave segura para Firebase (no admite . # $ [ ] /). */
+  private claveUso(id: any): string {
+    return String(id).replace(/[.#$\[\]\/]/g, '_');
+  }
+
+  /** Devuelve cuándo salió por última vez un elemento del banco (0 = nunca). Se pasa a los generadores. */
+  private usoFn(est: EstadoMinijuegos, banco: string): (id: string) => number {
+    return (id: string) => this.usoDe(est)[banco]?.[this.claveUso(id)]?.u || 0;
+  }
+
+  /** Suma una salida al contador del elemento y lo marca como el más reciente. */
+  private registrarUso(est: EstadoMinijuegos, banco: string, id: any): void {
+    if (id === undefined || id === null || id === '') return;
+    const U = this.usoDe(est);
+    const b = (U[banco] = U[banco] || {});
+    const clave = this.claveUso(id);
+    (est as any).usoSeq = ((est as any).usoSeq || 0) + 1;
+    const previo = b[clave];
+    b[clave] = { n: (previo?.n || 0) + 1, u: (est as any).usoSeq };
+  }
+
+  /** Registra en el contador todo lo que ha salido en un puzle. */
+  private registrarPuzleUso(est: EstadoMinijuegos, tipo: string, p: any): void {
+    if (tipo === 'palabra') this.registrarUso(est, 'palabra', p.solucion);
+    else if (tipo === 'linea' || tipo === 'ranking') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarUso(est, tipo, id));
+    else if (tipo === 'dibujo' || tipo === 'mimica' || tipo === 'vof') this.registrarUso(est, tipo, p.panel?.id);
   }
 
   /** Crea el turno simultáneo de La Palabra Más Larga con la configuración que eligió el admin. */
@@ -2106,10 +2137,8 @@ export class SalaService {
     if (tipo === 'subasta') { this.crearTurnoSubasta(sala, est); return; }
     if (tipo === 'precio') { this.crearTurnoPrecio(sala, est); return; }
     if (tipo === 'ubicaciones') { this.crearTurnoUbicaciones(sala, est); return; }
-    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), (est as any).palabrasUsadas || [], tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : tipo === 'vof' ? ((est as any).vofCfg?.banco || []) : tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
-    if (tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
-    if (tipo === 'linea' || tipo === 'ranking') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
-    if (tipo === 'dibujo' || tipo === 'mimica' || tipo === 'vof') this.registrarPalabraUsada(est, p.panel?.id);
+    const p = generarPuzle(tipo, 1, this.ayudantesDe(sala, est, equipoId), this.usoFn(est, tipo), tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : tipo === 'vof' ? ((est as any).vofCfg?.banco || []) : tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
+    this.registrarPuzleUso(est, tipo, p);
     const ahora = Date.now();
     est.turno = {
       equipoId, ronda: est.ronda, tipo, nivel: 1, panel: p.panel, pistas: p.pistas, solucion: p.solucion,
@@ -2126,10 +2155,8 @@ export class SalaService {
   /** Tras un acierto, sustituye el puzle por otro del siguiente nivel. */
   private siguientePuzleMinijuego(sala: Sala, est: EstadoMinijuegos): void {
     const t = est.turno!;
-    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], t.tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : t.tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : t.tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : t.tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
-    if (t.tipo === 'palabra') this.registrarPalabraUsada(est, p.solucion);
-    if (t.tipo === 'linea' || t.tipo === 'ranking') (p.estadoInicial?.ids || []).forEach((id: string) => this.registrarPalabraUsada(est, id));
-    if (t.tipo === 'dibujo' || t.tipo === 'mimica') this.registrarPalabraUsada(est, p.panel?.id);
+    const p = generarPuzle(t.tipo, t.nivel + 1, this.ayudantesDe(sala, est, t.equipoId), this.usoFn(est, t.tipo), t.tipo === 'linea' ? ((est as any).lineaCfg?.eventos || []) : t.tipo === 'ranking' ? ((est as any).rankingCfg?.banco || []) : t.tipo === 'mimica' ? ((est as any).mimicaCfg?.banco || []) : t.tipo === 'dibujo' ? ((est as any).dibujoCfg?.banco || []) : ((est as any).palabrasCfg?.catalogo || []));
+    this.registrarPuzleUso(est, t.tipo, p);
     t.nivel += 1;
     t.panel = p.panel;
     t.pistas = p.pistas;
@@ -2271,8 +2298,6 @@ export class SalaService {
       (est as any).palabrasCfg = configPalabras || (est as any).palabrasCfg || { rondas: 3, tiempoSeg: 45, numLetras: 10, dificultad: 'facil' };
       (est as any).subastaCfg = configSubasta || (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
       (est as any).precioCfg = configPrecio || (est as any).precioCfg || { rondas: 3, tiempoSeg: 45, productos: [] };
-      (est as any).precioUsados = [];
-      (est as any).palabrasUsadas = [];
       const elegidos = (juegos || []).filter(j => TIPOS_MINIJUEGO.includes(j));
       if (elegidos.length === 0) return false;
       est.tiposRonda = this.tiposParaRondas(elegidos, est.totalRondas);
@@ -3308,19 +3333,20 @@ export class SalaService {
     return (texto || '').trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
 
-  /** Elige una categoría que no se haya jugado en la partida y, si se puede, distinta de `evitar`. */
-  private elegirCategoriaSubasta(est: EstadoMinijuegos, usadas: string[], evitar?: string): { id: string; categoria: string; descripcion: string } {
+  /** Elige la categoría que lleva más tiempo sin salir y, si se puede, distinta de `evitar`. Cuenta la salida. */
+  private elegirCategoriaSubasta(est: EstadoMinijuegos, evitar?: string): { id: string; categoria: string; descripcion: string } {
     const cat: any[] = (est as any).subastaCfg?.catalogo || [];
-    let pool = cat.filter(c => !usadas.includes(c.id) && c.id !== evitar);
-    if (pool.length === 0) pool = cat.filter(c => c.id !== evitar);
+    let pool = cat.filter(c => c.id !== evitar);
     if (pool.length === 0) pool = cat;
     if (pool.length === 0) return { id: 'vacio', categoria: '(sin categorías)', descripcion: '' };
-    return pool[Math.floor(Math.random() * pool.length)];
+    const elegida = masAntiguo(pool, c => c.id, this.usoFn(est, 'subasta'))[0];
+    this.registrarUso(est, 'subasta', elegida.id);
+    return elegida;
   }
 
   private crearTurnoSubasta(sala: Sala, est: EstadoMinijuegos): void {
     const cfg = (est as any).subastaCfg || { rondas: 3, tiempoSeg: 45, dificultad: 'facil', catalogo: [] };
-    const cat = this.elegirCategoriaSubasta(est, []);
+    const cat = this.elegirCategoriaSubasta(est);
     const ahora = Date.now();
     const tiempo = cfg.tiempoSeg;
     est.turno = {
@@ -3520,7 +3546,7 @@ export class SalaService {
       const S = this.subastaDe(est);
       const esAdmin = !!sala.jugadores.find(j => j.nombre === usuario)?.esAdmin;
       if (!S || !esAdmin || S.fase !== 'respondiendo' || Object.keys(S.respuestas || {}).length > 0) return false;
-      S.categoria = this.elegirCategoriaSubasta(est, S.usadas, S.categoria?.id);
+      S.categoria = this.elegirCategoriaSubasta(est, S.categoria?.id);
       S.tiempoFin = Date.now() + S.tiempoSeg * 1000;
       sala.updatedAt = Date.now();
       return true;
@@ -3634,7 +3660,7 @@ export class SalaService {
       S.usadas.push(S.categoria.id);
       if (S.ronda < S.total) {
         S.ronda += 1;
-        S.categoria = this.elegirCategoriaSubasta(est, S.usadas);
+        S.categoria = this.elegirCategoriaSubasta(est);
         S.tiempoFin = Date.now() + S.tiempoSeg * 1000;
         S.fase = 'respondiendo';
         S.respuestas = {};
@@ -3696,14 +3722,12 @@ export class SalaService {
     } as any;
   }
 
-  /** Siguiente producto que aún no ha salido en esta partida. Nunca se repite. */
+  /** Siguiente producto: el que lleva más tiempo sin salir (los que nunca han salido, primero). Cuenta la salida. */
   private siguienteProductoPrecio(est: EstadoMinijuegos): any | null {
-    const cfg = (est as any).precioCfg || { productos: [] };
-    (est as any).precioUsados = (est as any).precioUsados || [];
-    const usados: string[] = (est as any).precioUsados;
-    const libre = (cfg.productos || []).find((p: any) => !usados.includes(String(p.id)));
-    if (!libre) return null;
-    usados.push(String(libre.id));
+    const productos: any[] = (est as any).precioCfg?.productos || [];
+    if (!productos.length) return null;
+    const libre = masAntiguo(productos, p => String(p.id), this.usoFn(est, 'precio'))[0];
+    this.registrarUso(est, 'precio', libre.id);
     return libre;
   }
 
@@ -4289,7 +4313,9 @@ export class SalaService {
 
   private async reiniciarMinijuegosBase(codigo: string): Promise<boolean> {
     return this.mutarSala(codigo, (sala) => {
-      sala.estadoMinijuegos = this.estadoInicialMinijuegos();
+      // El contador de salidas de los bancos se conserva para no repetir elementos entre partidas de la sala
+      const previo: any = sala.estadoMinijuegos || {};
+      sala.estadoMinijuegos = { ...this.estadoInicialMinijuegos(), usoBancos: previo.usoBancos || {}, usoSeq: previo.usoSeq || 0 } as any;
       sala.updatedAt = Date.now();
       return true;
     });
@@ -4422,8 +4448,8 @@ export class SalaService {
       const t: any = est.turno;
       if (est.fase !== 'jugando' || !t || t.tipo !== 'palabra' || !t.iniciado) return false;
       if (est.capitanes[t.equipoId] !== usuario || Date.now() >= t.finMs) return false;
-      const p = generarPuzle('palabra', t.nivel, this.ayudantesDe(sala, est, t.equipoId), (est as any).palabrasUsadas || [], (est as any).palabrasCfg?.catalogo || []);
-      this.registrarPalabraUsada(est, p.solucion);
+      const p = generarPuzle('palabra', t.nivel, this.ayudantesDe(sala, est, t.equipoId), this.usoFn(est, 'palabra'), (est as any).palabrasCfg?.catalogo || []);
+      this.registrarPuzleUso(est, 'palabra', p);
       t.panel = p.panel;
       t.pistas = p.pistas;
       t.solucion = p.solucion;
